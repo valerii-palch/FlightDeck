@@ -1041,7 +1041,7 @@ requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(() => {
  splash.setAttribute('aria-hidden','true');
  const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:480;
  setTimeout(()=>{
-  shell.inert = false;
+  shell.inert = !!tourRoot;
   byId('accessGate').inert = false;
   if(cloudSession&&!tourCompleted()&&!byId('dialog').open)startTour();
   startApplicationUpdates();
