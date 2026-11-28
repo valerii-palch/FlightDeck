@@ -661,7 +661,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             let intro = try String(contentsOf: root.appendingPathComponent("tests/intro-check.js"), encoding: .utf8)
             webView.callAsyncJavaScript(script + intro + "\nconst result = await verifyFlightLayout(theme, captureIndex); restoreFlightLayoutFixture(); const intro = await verifyIntroExperience(tourStep, language); return result + '; ' + intro;", arguments: ["theme": themes[index % 4], "captureIndex": [0, 1, 2, 6][index % 4], "tourStep": index % 5, "language": index % 2 == 0 ? "ru" : "en"], in: nil, in: .page) { result in
                 switch result {
-                case .failure(let error): fputs("\(error)\n", stderr); exit(1)
+                case .failure(let error): fputs("\(error)\n", stderr); self.captureTestSnapshot("mac-intro-failure") { exit(1) }
                 case .success(let value):
                     print(value)
                     self.captureTestSnapshot("mac-intro-\(index)-\(width)") {

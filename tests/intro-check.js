@@ -38,7 +38,7 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
   const target=document.querySelector(tourSteps[tourIndex].target),raw=target.getBoundingClientRect(),bounds=visibleTourBounds(target);
   const highlight=tourRoot.querySelector('.tour-highlight'),h=highlight.getBoundingClientRect(),c=tourRoot.querySelector('.tour-card').getBoundingClientRect();
   check(!highlight.hidden,'highlight is present at step '+tourIndex);
-  check(['left','top','width','height'].every(key=>Math.abs(h[key]-raw[key])<1.1),'exact target bounds at step '+tourIndex);
+  check(['left','top','width','height'].every(key=>Math.abs(h[key]-raw[key])<1.1),'exact target bounds at step '+tourIndex+' actual='+JSON.stringify([h.left,h.top,h.width,h.height])+' expected='+JSON.stringify([raw.left,raw.top,raw.width,raw.height]));
   check(getComputedStyle(highlight).borderTopLeftRadius===getComputedStyle(target).borderTopLeftRadius,'target radius');
   const overlap=Math.max(0,Math.min(c.right,bounds.right)-Math.max(c.left,bounds.left))*Math.max(0,Math.min(c.bottom,bounds.bottom)-Math.max(c.top,bounds.top));
   check(overlap===0,'callout overlaps target at step '+tourIndex);

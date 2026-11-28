@@ -52,7 +52,7 @@ function positionTour(immediate=false){
  const paint=()=>{
   if(!tourRoot)return;
   const target=document.querySelector(tourSteps[tourIndex].target)||byId('main');
-  if(target!==tourTarget){tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target);}
+  if(target!==tourTarget){tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target);tourResizeObserver?.observe(byId('main'));tourResizeObserver?.observe(document.querySelector('.workspace'));}
   const {raw,left,top,right,bottom}=visibleTourBounds(target),style=getComputedStyle(target);
   const radius=key=>Math.max(0,Math.min((right-left)/2,(bottom-top)/2,parseFloat(style[key])||0));
   const tl=left===raw.left&&top===raw.top?radius('borderTopLeftRadius'):0;
@@ -89,7 +89,7 @@ function positionTour(immediate=false){
   if(choice)Object.assign(card.style,{left:choice.x+'px',top:choice.y+'px',width:choice.width+'px',maxHeight:choice.available+'px'});
   else Object.assign(card.style,{left:pad+'px',top:pad+'px',width:Math.min(360,innerWidth-2*pad)+'px',maxHeight:innerHeight-2*pad+'px'});
  };
- if(immediate===true)paint();
+ if(immediate===true||immediate instanceof Event)paint();
  else tourFrame=requestAnimationFrame(paint);
 }
 function showTourStep(){
@@ -109,7 +109,7 @@ function startTour(){
  tourRoot=document.createElement('div');tourRoot.className='tour-overlay';
  tourRoot.innerHTML='<div class="tour-shade" aria-hidden="true"></div><div class="tour-highlight" aria-hidden="true"></div><section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDescription"><div class="row"><small class="tour-count"></small><button type="button" data-tour="skip">'+tr('Пропустить')+'</button></div><h2 id="tourTitle"></h2><p class="tour-description" id="tourDescription"></p><div class="controls"><button type="button" data-tour="back">'+tr('Назад')+'</button><button type="button" class="primary" data-tour="next"></button></div></section>';
  document.body.append(tourRoot);document.querySelector('.shell').inert=true;
- tourResizeObserver=new ResizeObserver(()=>positionTour());
+ tourResizeObserver=new ResizeObserver(()=>positionTour(true));
  tourRoot.addEventListener('click',event=>{
   const action=event.target.closest('[data-tour]')?.dataset.tour;
   if(action==='skip'||action==='next'&&tourIndex===tourSteps.length-1){finishTour();return;}
