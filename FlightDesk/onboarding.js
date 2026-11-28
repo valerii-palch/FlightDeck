@@ -1,6 +1,6 @@
 const feedbackEmail='valvah2000@gmail.com';
 const tourStorageKey='flightdeck.onboarding.v1';
-let tourRoot=null,tourIndex=0,tourReturnPage='home',tourFrame,tourResizeObserver,tourTarget;
+let tourRoot=null,tourIndex=0,tourReturnPage='home',tourFrame,tourResizeObserver,tourTarget,tourWatch,tourLastBounds;
 const tourSteps=[
  {page:'home',target:'.sidebar-new',title:'Добавь рейс',body:'Укажи маршрут, дату и время вылета.'},
  {page:'home',target:'.dashboard-latest',title:'Следи за рейсом',body:'Открой карточку рейса, чтобы отметить этапы полёта.'},
@@ -19,7 +19,7 @@ function finishTour(){
  if(native)native.postMessage('done');
  else try{localStorage.setItem(tourStorageKey,'done');}catch{}
  tourRoot.remove();tourRoot=null;cancelAnimationFrame(tourFrame);
- tourResizeObserver?.disconnect();tourResizeObserver=null;tourTarget=null;
+ tourResizeObserver?.disconnect();tourResizeObserver=null;tourTarget=null;clearInterval(tourWatch);
  document.querySelector('.shell').inert=false;
  window.removeEventListener('resize',positionTour);
  document.removeEventListener('scroll',positionTour,true);
@@ -52,8 +52,9 @@ function positionTour(immediate=false){
  const paint=()=>{
   if(!tourRoot)return;
   const target=document.querySelector(tourSteps[tourIndex].target)||byId('main');
-  if(target!==tourTarget){tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target,{box:'border-box'});tourResizeObserver?.observe(byId('main'));tourResizeObserver?.observe(document.querySelector('.workspace'));}
+  if(target!==tourTarget){target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target,{box:'border-box'});tourResizeObserver?.observe(byId('main'));tourResizeObserver?.observe(document.querySelector('.workspace'));}
   const {raw,left,top,right,bottom}=visibleTourBounds(target),style=getComputedStyle(target);
+  tourLastBounds=[raw.left,raw.top,raw.width,raw.height,innerWidth,innerHeight].join('/');
   const radius=key=>Math.max(0,Math.min((right-left)/2,(bottom-top)/2,parseFloat(style[key])||0));
   const tl=left===raw.left&&top===raw.top?radius('borderTopLeftRadius'):0;
   const tr=right===raw.right&&top===raw.top?radius('borderTopRightRadius'):0;
@@ -110,6 +111,11 @@ function startTour(){
  tourRoot.innerHTML='<div class="tour-shade" aria-hidden="true"></div><div class="tour-highlight" aria-hidden="true"></div><section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDescription"><div class="row"><small class="tour-count"></small><button type="button" data-tour="skip">'+tr('Пропустить')+'</button></div><h2 id="tourTitle"></h2><p class="tour-description" id="tourDescription"></p><div class="controls"><button type="button" data-tour="back">'+tr('Назад')+'</button><button type="button" class="primary" data-tour="next"></button></div></section>';
  document.body.append(tourRoot);document.querySelector('.shell').inert=true;
  tourResizeObserver=new ResizeObserver(()=>positionTour(true));
+ tourWatch=setInterval(()=>{
+  if(!tourRoot)return;
+  const rect=(document.querySelector(tourSteps[tourIndex].target)||byId('main')).getBoundingClientRect();
+  if([rect.left,rect.top,rect.width,rect.height,innerWidth,innerHeight].join('/')!==tourLastBounds)positionTour(true);
+ },80);
  tourRoot.addEventListener('click',event=>{
   const action=event.target.closest('[data-tour]')?.dataset.tour;
   if(action==='skip'||action==='next'&&tourIndex===tourSteps.length-1){finishTour();return;}

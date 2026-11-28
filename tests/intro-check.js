@@ -54,7 +54,7 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
  // Re-rendered content and changing target geometry must update the outline.
  render();await wait(100);verify();
  const target=document.querySelector(tourSteps[tourIndex].target),padding=target.style.paddingBottom;
- target.style.paddingBottom='45px';await wait(100);verify();target.style.paddingBottom=padding;
+ target.style.paddingBottom='45px';await wait(220);verify();target.style.paddingBottom=padding;
  finishTour();check(!document.querySelector('.shell').inert,'background restored');
  data.flights=[];page='home';render();startTour();tourIndex=1;showTourStep();await wait(100);verify();finishTour();
  data.flights=[fixture];page='pilot';render();

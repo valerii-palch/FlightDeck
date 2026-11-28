@@ -391,8 +391,8 @@ async function testApplication() {
     app = undefined;
     console.log('PASS: Windows startup, settings, profile, flight planning, journal, release notes, and native window actions');
   } finally {
-    await app?.close();
-    await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+    await Promise.race([app?.close(),new Promise(resolve=>setTimeout(resolve,10000))]);
+    await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(()=>{});
   }
 }
 
@@ -405,4 +405,4 @@ async function waitFor(condition) {
   throw Error('Expected native window state was not reached');
 }
 
-testApplication().catch(error => { console.error(error); process.exitCode = 1; });
+testApplication().catch(error => { console.error(error); process.exit(1); });
