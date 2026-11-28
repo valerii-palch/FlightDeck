@@ -19,6 +19,8 @@ async function testApplication() {
       timeout: 30000
     });
     const page = await app.firstWindow();
+    page.setDefaultTimeout(15000);
+    page.setDefaultNavigationTimeout(20000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://**/*', route => route.abort());

@@ -52,7 +52,7 @@ function positionTour(immediate=false){
  const paint=()=>{
   if(!tourRoot)return;
   const target=document.querySelector(tourSteps[tourIndex].target)||byId('main');
-  if(target!==tourTarget){tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target);tourResizeObserver?.observe(byId('main'));tourResizeObserver?.observe(document.querySelector('.workspace'));}
+  if(target!==tourTarget){tourResizeObserver?.disconnect();tourTarget=target;tourResizeObserver?.observe(target,{box:'border-box'});tourResizeObserver?.observe(byId('main'));tourResizeObserver?.observe(document.querySelector('.workspace'));}
   const {raw,left,top,right,bottom}=visibleTourBounds(target),style=getComputedStyle(target);
   const radius=key=>Math.max(0,Math.min((right-left)/2,(bottom-top)/2,parseFloat(style[key])||0));
   const tl=left===raw.left&&top===raw.top?radius('borderTopLeftRadius'):0;
