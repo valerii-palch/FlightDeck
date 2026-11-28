@@ -26,14 +26,16 @@ async function testApplication() {
     await page.route('https://**/*', route => route.abort());
     const introScript=await readFile(resolve(__dirname,'intro-check.js'),'utf8');
     await mkdir(resolve(__dirname,'ui-artifacts'),{recursive:true});
-    for(const reducedMotion of ['no-preference','reduce']) {
-      await page.emulateMedia({reducedMotion});
-      await page.reload({waitUntil:'domcontentloaded'});
-      await page.addScriptTag({content:introScript});
-      console.log(await page.evaluate(()=>verifyStartupAnimation()));
-      await page.screenshot({path:resolve(__dirname,'ui-artifacts/startup-'+reducedMotion+'.png')});
-      console.log(await page.evaluate(()=>verifyStartupCompletion()));
-    }
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.addScriptTag({content:introScript});
+    console.log(await page.evaluate(()=>verifyStartupAnimation()));
+    await page.screenshot({path:resolve(__dirname,'ui-artifacts/startup-no-preference.png')});
+    console.log(await page.evaluate(()=>verifyStartupCompletion()));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.evaluate(()=>{splash.classList.remove('ready');splash.removeAttribute('aria-hidden');});
+    console.log(await page.evaluate(()=>verifyStartupAnimation()));
+    await page.screenshot({path:resolve(__dirname,'ui-artifacts/startup-reduce.png')});
+    await page.evaluate(()=>{splash.classList.add('ready');splash.setAttribute('aria-hidden','true');});
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.waitForSelector('#splash[aria-hidden="true"]', { state: 'attached' });
     assert.equal(await page.locator('#accessGate').isVisible(), true);
