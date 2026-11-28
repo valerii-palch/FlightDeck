@@ -24,7 +24,7 @@ function unlockWorkspace() {
  save(false);
  queueCloudSync(0);
  if(firstEntry&&!tourCompleted()) setTimeout(()=>{
-  if(cloudSession&&!byId('dialog').open)startTour();
+  if(cloudSession&&byId('splash').getAttribute('aria-hidden')==='true'&&!byId('dialog').open)startTour();
  },250);
  return 'Вход выполнен. Проверяем облачную копию.';
 }

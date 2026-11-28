@@ -325,6 +325,45 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         alignNativeToolbar()
         guard testing else { return }
+        window.orderFrontRegardless()
+        verifyStartup()
+    }
+    private func captureTestSnapshot(_ name: String, completion: @escaping () -> Void) {
+        webView.takeSnapshot(with: nil) { image, error in
+            do {
+                guard let image, let tiff = image.tiffRepresentation,
+                      let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
+                    throw error ?? NSError(domain: "FlightDeckSnapshot", code: 1)
+                }
+                let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try png.write(to: folder.appendingPathComponent(name + ".png"))
+                completion()
+            } catch { fputs("\(error)\n", stderr); exit(1) }
+        }
+    }
+    private func verifyStartup() {
+        do {
+            let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let script = try String(contentsOf: root.appendingPathComponent("tests/intro-check.js"), encoding: .utf8)
+            webView.callAsyncJavaScript(script + "\nreturn await verifyStartupAnimation();", arguments: [:], in: nil, in: .page) { result in
+                switch result {
+                case .failure(let error): fputs("\(error)\n", stderr); exit(1)
+                case .success(let value):
+                    print(value)
+                    self.captureTestSnapshot("mac-startup") {
+                        self.webView.callAsyncJavaScript(script + "\nreturn await verifyStartupCompletion();", arguments: [:], in: nil, in: .page) { result in
+                            switch result {
+                            case .failure(let error): fputs("\(error)\n", stderr); exit(1)
+                            case .success(let value): print(value); self.runSelfTests()
+                            }
+                        }
+                    }
+                }
+            }
+        } catch { fputs("\(error)\n", stderr); exit(1) }
+    }
+    private func runSelfTests() {
         var fixture = "null"
         if let path = ProcessInfo.processInfo.environment["FLIGHTDECK_SELF_TEST_FIXTURE"],
            let raw = try? Data(contentsOf: URL(fileURLWithPath: path)),
@@ -612,32 +651,29 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             else { exit(0) }
             return
         }
-        let width = index < 4 ? 1100 : 1400
+        let width = index < 4 ? 960 : 1400
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
         window.setContentSize(NSSize(width: width, height: index < 4 ? 760 : 900))
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/layout-check.js"), encoding: .utf8)
-            webView.callAsyncJavaScript(script + "\nconst result = await verifyFlightLayout(theme, captureIndex); page = layoutPage; render(); await new Promise(resolve => setTimeout(resolve, 300)); return result;", arguments: ["theme": themes[index % 4], "layoutPage": index < 4 ? "home" : "center", "captureIndex": [0, 1, 2, 6][index % 4]], in: nil, in: .page) { result in
+            let intro = try String(contentsOf: root.appendingPathComponent("tests/intro-check.js"), encoding: .utf8)
+            webView.callAsyncJavaScript(script + intro + "\nconst result = await verifyFlightLayout(theme, captureIndex); restoreFlightLayoutFixture(); const intro = await verifyIntroExperience(tourStep, language); return result + '; ' + intro;", arguments: ["theme": themes[index % 4], "captureIndex": [0, 1, 2, 6][index % 4], "tourStep": index % 5, "language": index % 2 == 0 ? "ru" : "en"], in: nil, in: .page) { result in
                 switch result {
                 case .failure(let error): fputs("\(error)\n", stderr); exit(1)
                 case .success(let value):
                     print(value)
-                    self.webView.takeSnapshot(with: nil) { image, error in
-                        do {
-                            guard let image, let tiff = image.tiffRepresentation,
-                                  let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else {
-                                throw error ?? NSError(domain: "FlightDeckSnapshot", code: 1)
-                            }
-                            let folder = root.appendingPathComponent("tests/ui-artifacts")
-                            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                            try png.write(to: folder.appendingPathComponent("mac-layout-\(themes[index % 4])-\(width).png"))
-                            self.webView.evaluateJavaScript("restoreFlightLayoutFixture()") { _, error in
-                                if let error { fputs("\(error)\n", stderr); exit(1) }
-                                self.verifyLayout(index + 1)
-                            }
-                        } catch { fputs("\(error)\n", stderr); exit(1) }
+                    self.captureTestSnapshot("mac-intro-\(index)-\(width)") {
+                        self.webView.evaluateJavaScript("restoreIntroFixture()") { _, error in
+                            if let error { fputs("\(error)\n", stderr); exit(1) }
+                            if index == 7 {
+                                self.webView.callAsyncJavaScript("page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});await new Promise(resolve=>setTimeout(resolve,400));return true;", arguments: [:], in: nil, in: .page) { result in
+                                    if case .failure(let error) = result { fputs("\(error)\n", stderr); exit(1) }
+                                    self.captureTestSnapshot("mac-achievement-row") { self.verifyLayout(index + 1) }
+                                }
+                            } else { self.verifyLayout(index + 1) }
+                        }
                     }
                 }
             }

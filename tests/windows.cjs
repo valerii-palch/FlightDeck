@@ -22,6 +22,17 @@ async function testApplication() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://**/*', route => route.abort());
+    const introScript=await readFile(resolve(__dirname,'intro-check.js'),'utf8');
+    await mkdir(resolve(__dirname,'ui-artifacts'),{recursive:true});
+    for(const reducedMotion of ['no-preference','reduce']) {
+      await page.emulateMedia({reducedMotion});
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.addScriptTag({content:introScript});
+      console.log(await page.evaluate(()=>verifyStartupAnimation()));
+      await page.screenshot({path:resolve(__dirname,'ui-artifacts/startup-'+reducedMotion+'.png')});
+      console.log(await page.evaluate(()=>verifyStartupCompletion()));
+    }
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await page.waitForSelector('#splash[aria-hidden="true"]', { state: 'attached' });
     assert.equal(await page.locator('#accessGate').isVisible(), true);
     assert.equal(await page.locator('#openDemo').count(), 0);
@@ -208,6 +219,26 @@ async function testApplication() {
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/layout-'+theme+'-'+size[0]+'.png')});
         await page.evaluate(()=>restoreFlightLayoutFixture());
       }
+    }
+    await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
+    for(const [width,height,language] of [[960,640,'ru'],[1400,900,'en']]) {
+      await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
+      console.log(await page.evaluate(language=>verifyIntroExperience(0,language),language));
+      for(let step=0;step<5;step++) {
+        await page.evaluate(step=>showIntroStep(step),step);
+        await page.waitForTimeout(150);
+        await page.screenshot({path:resolve(__dirname,'ui-artifacts/tour-'+width+'-'+step+'.png')});
+      }
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.tour-overlay').count(),0);
+      await page.evaluate(()=>{page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});});
+      const strip=page.locator('.achievement-grid').first();
+      await strip.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(200);
+      assert.ok(await strip.evaluate(el=>el.scrollLeft)>0);
+      await page.screenshot({path:resolve(__dirname,'ui-artifacts/achievement-row-'+width+'.png')});
+      await page.evaluate(()=>restoreIntroFixture());
     }
     await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
     await page.locator('.flight-open').click();

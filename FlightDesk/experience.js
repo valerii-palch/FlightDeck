@@ -307,9 +307,9 @@ function achievementPanel() {
  const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Еще не посещен"))+'</small></div></article>';
  const flag=code=>[...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
  return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+continents.size+' / '+Object.keys(countryGroups).length+'</h3>'+
- '<div class="achievement-grid">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
+ '<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
  `<h3 class="facts">${tr("Страны и территории ·")} `+countries.size+' / '+countryContinents.size+'</h3>'+
- (countries.size?'<div class="achievement-grid">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+'</section>';
+ (countries.size?'<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+'</section>';
 }
 
 function dashboardActivity(rows) {
