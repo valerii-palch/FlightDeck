@@ -136,10 +136,15 @@ const nextStatus = {
  'Запланирован':'Подготовка','Задержан':'Подготовка','Подготовка':'Загрузка багажа','Загрузка багажа':'Идет посадка',
  'Идет посадка':'Посадка завершена','Посадка завершена':'Вылетел','Вылетел':'Выполнен'
 };
+function flightStatusHint(f,status){
+ if(status!==f.status&&preflightStatuses.includes(status)&&(f.atd||f.ata))return tr('Сбросит фактический вылет и прилёт. Время этапов сохранится.');
+ if(status==='Вылетел'&&f.ata)return tr('Сбросит фактический прилёт. Вылет и время этапов сохранятся.');
+ return tr(status==='Вылетел'&&!f.atd?'Запишет фактический вылет сейчас':status==='Выполнен'&&!f.ata?'Запишет фактический прилёт сейчас':'Без изменения времени этапов');
+}
 function nextFlightButton(f) {
  const next=nextStatus[f.status];
  return next&&workingFlight(summaryFlights())?.id===f.id
-  ? '<div class="flight-action-group status-action"><small>'+tr('Статус рейса')+'</small><button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Сменить статус')+' → '+tr(next)+'</button><small>'+tr(next==='Вылетел'&&!f.atd?'Запишет фактический вылет сейчас':next==='Выполнен'&&!f.ata?'Запишет фактический прилёт сейчас':'Без изменения времени этапов')+'</small></div>' : '';
+  ? '<div class="flight-action-group status-action"><small>'+tr('Статус рейса')+'</small><button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Сменить статус')+' → '+tr(next)+'</button><small>'+flightStatusHint(f,next)+'</small></div>' : '';
 }
 function advanceFlight(id) {
  const f=workingFlight(summaryFlights());

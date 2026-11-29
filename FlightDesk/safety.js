@@ -106,10 +106,15 @@ function cloudDifferenceFields(before,after,prefix=''){
  }
  return result;
 }
-function cloudDiffValue(value){
+function cloudDiffValue(value,path=''){
+ const key=path.split('.').at(-1);
  if(value===undefined||value===null||value==='')return '—';
  if(typeof value==='boolean')return tr(value?'Да':'Нет');
  if(typeof value==='object')return JSON.stringify(value);
+ if(key==='status')return tr(String(value));
+ if(key==='hubLevel'&&[0,1,2].includes(Number(value)))return tr(['Не является хабом','Хаб первого уровня','Хаб второго уровня'][Number(value)]);
+ if(['date','staDate','atdDate','ataDate'].includes(key)&&/^\d{4}-\d{2}-\d{2}$/.test(value))return displayDate(value);
+ if(path.startsWith('stages.')&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value))return displayDate(value.slice(0,10))+' '+value.slice(11,-1)+' UTC';
  return String(value);
 }
 const cloudFieldLabels={status:'Статус',date:'Дата',std:'Вылет по плану UTC',sta:'Прилет по плану UTC',staDate:'Дата прилета UTC',
@@ -119,7 +124,7 @@ const cloudFieldLabels={status:'Статус',date:'Дата',std:'Вылет п
  stages:'Время этапов',continuation:'Продолжение',fuel:'Заправка',bags:'Загрузка багажа',board:'Посадка',close:'Посадка завершена'};
 function cloudDifferenceHTML(source,target){
  const diff=cloudReplacementDiff(source,target);
- const label=(record,kind)=>kind==='flights'?[record.number||record.id,record.date,record.dep,record.arr].filter(Boolean).join(' · '):[record.icao,record.name||record.nameRu].filter(Boolean).join(' · ');
+ const label=(record,kind)=>kind==='flights'?[record.number||record.id,displayDate(record.date)||record.date,record.dep,record.arr].filter(Boolean).join(' · '):[record.icao,record.name||record.nameRu].filter(Boolean).join(' · ');
  const sections=[['flights','Рейсы'],['airports','Аэропорты'],['history','Аэропорты старых рейсов']].map(([kind,title])=>{
   const changes=diff[kind];
   return '<section class="cloud-diff-section"><h3>'+tr(title)+'</h3>'+['added','removed','changed'].map((operation,index)=>{
@@ -127,7 +132,7 @@ function cloudDifferenceHTML(source,target){
    return '<details'+(rows.length&&rows.length<=12?' open':'')+'><summary>'+tr(['Будет добавлено','Будет удалено','Будет изменено'][index])+': '+rows.length+'</summary><ul>'+rows.map(row=>{
     const record=operation==='changed'?row.after:row;
     return '<li><strong>'+esc(label(record,kind))+'</strong>'+(operation==='changed'?'<dl>'+cloudDifferenceFields(row.before,row.after).map(change=>
-     '<dt>'+esc(change.path.split('.').map(key=>tr(cloudFieldLabels[key]||key)).join(' · '))+'</dt><dd><del>'+esc(cloudDiffValue(change.before))+'</del> → <strong>'+esc(cloudDiffValue(change.after))+'</strong></dd>').join('')+'</dl>':'')+'</li>';
+     '<dt>'+esc(change.path.split('.').map(key=>tr(cloudFieldLabels[key]||key)).join(' · '))+'</dt><dd><del>'+esc(cloudDiffValue(change.before,change.path))+'</del> → <strong>'+esc(cloudDiffValue(change.after,change.path))+'</strong></dd>').join('')+'</dl>':'')+'</li>';
    }).join('')+'</ul></details>';
   }).join('')+'</section>';
  }).join('');

@@ -68,7 +68,7 @@ async function verifyP1Scenarios(capture='cloud',language='ru'){
  page='pilot';cloudConflict=conflict();render();byId('cloudDownload').click();
  check(byId('confirmReplacement').disabled&&!byId('replacementConsent').checked,'replacement requires separate unchecked consent');
  const comparison=byId('dialog').querySelector('.cloud-diff').textContent;
- check(comparison.includes('LOCAL')&&comparison.includes('REMOTE')&&comparison.includes('04:35')&&comparison.includes('00:05:00Z'),'detailed added, removed and nested changed records');
+ check(comparison.includes('LOCAL')&&comparison.includes('REMOTE')&&comparison.includes('04:35')&&comparison.includes('00:05:00'),'detailed added, removed and nested changed records');
  byId('confirmReplacement').click();check(writes===0&&cloudSame(original,cloudSnapshot()),'no replacement before consent');
  byId('dialog').close();check(cloudSame(original,cloudSnapshot()),'cancel keeps local journal');
  reviewCloudReplacement('download',conflict());byId('replacementConsent').checked=true;byId('replacementConsent').dispatchEvent(new Event('change'));

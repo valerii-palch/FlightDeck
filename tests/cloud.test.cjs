@@ -267,3 +267,11 @@ test('a concurrent local edit during confirmed upload is preserved and surfaced'
   return [blocked,data.flights[0].id,rows.get('a').journal.flights[0].id,!!cloudConflict];
  `);assert.deepEqual(Array.from(result),[true,'new local edit','local',true]);
 });
+test('a late token refresh cannot switch accounts or erase a new session',async()=>{
+ const run=createHarness();const result=await run(`
+  await account('a');cloudSession.expiresAt=0;
+  cloudRequest=async()=>{await account('b');return {user:{id:'a'},access_token:'old',refresh_token:'old',expires_in:3600};};
+  const blocked=await cloudToken(true).then(()=>false,()=>true);
+  return [blocked,cloudSession.user.id,cloudSession.access_token];
+ `);assert.deepEqual(Array.from(result),[true,'b','fake']);
+});

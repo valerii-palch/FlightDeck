@@ -1,4 +1,7 @@
 const english = {
+ "Сбросит фактический вылет и прилёт. Время этапов сохранится.": "Clears actual departure and arrival. Milestone times will be kept.",
+ "Сбросит фактический прилёт. Вылет и время этапов сохранятся.": "Clears actual arrival. Departure and milestone times will be kept.",
+ "Выбор в списке не меняет рейс. Нажми «Применить статус».": "Selecting an item does not change the flight. Press Apply status.",
  "Рейс изменился. Отмена завершения недоступна.": "The flight has changed. Completion can no longer be undone.",
  "Завершение отменено. Предыдущий статус восстановлен.": "Completion undone. The previous status has been restored.",
  "Отменить завершение": "Undo completion",

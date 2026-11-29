@@ -32,3 +32,7 @@ test('undo completion of a continuation keeps the inbound diversion intact',()=>
  const run=harness();const result=run(`const root={...f,status:'Уход на запасной',diversionAirport:'USPP',ata:'23:45',continuation:{...f,date:'2026-11-21',std:'00:10',sta:'02:00',atd:'00:15',atdDate:'2026-11-21'}};data.flights=[root];const before=complete(root.continuation);rememberCompletion(root,before,'continuation');const ok=undoCompletion(root.id);JSON.stringify([ok,root.status,root.ata,root.continuation.status,root.continuation.atd,root.continuation.ata]);`);
  assert.deepEqual(JSON.parse(result),[true,'Уход на запасной','23:45','Вылетел','00:15',null]);
 });
+test('duplicate flight identifiers never undo an ambiguous record',()=>{
+ const run=harness();const result=run(`data.flights=[f];const before=complete(f);rememberCompletion(f,before);data.flights.push(cloneEditing(f));JSON.stringify([undoCompletion('one'),data.flights.map(f=>f.status)]);`);
+ assert.deepEqual(JSON.parse(result),[false,['Выполнен','Выполнен']]);
+});
