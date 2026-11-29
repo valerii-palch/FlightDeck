@@ -1,4 +1,5 @@
 const english = {
+ "Имя": "Name", "Рейсы": "Flights", "Дата": "Date", "Да": "Yes", "Нет": "No", "Продолжение": "Continuation",
  "Сбросит фактический вылет и прилёт. Время этапов сохранится.": "Clears actual departure and arrival. Milestone times will be kept.",
  "Сбросит фактический прилёт. Вылет и время этапов сохранятся.": "Clears actual arrival. Departure and milestone times will be kept.",
  "Выбор в списке не меняет рейс. Нажми «Применить статус».": "Selecting an item does not change the flight. Press Apply status.",

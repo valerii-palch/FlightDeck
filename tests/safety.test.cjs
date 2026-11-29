@@ -36,3 +36,7 @@ test('duplicate flight identifiers never undo an ambiguous record',()=>{
  const run=harness();const result=run(`data.flights=[f];const before=complete(f);rememberCompletion(f,before);data.flights.push(cloneEditing(f));JSON.stringify([undoCompletion('one'),data.flights.map(f=>f.status)]);`);
  assert.deepEqual(JSON.parse(result),[false,['Выполнен','Выполнен']]);
 });
+test('a draft from another or signed-out account is never saved',()=>{
+ const run=harness();const result=run(`const form={dataset:{owner:'other'}};savePlannerDraft(form);const foreign=data.flightDraft;cloudSession=null;savePlannerDraft({dataset:{owner:''}});JSON.stringify([foreign===undefined,data.flightDraft===undefined]);`);
+ assert.deepEqual(JSON.parse(result),[true,true]);
+});

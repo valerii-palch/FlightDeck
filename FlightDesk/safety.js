@@ -33,7 +33,7 @@ function bindPlannerDraft(form,resume){
 }
 function addPlannerAirport(){
  const form=byId('editForm');if(!form?.matches('[data-planning]'))return;
- if(form.dataset.owner!==editingOwner()){notice(tr('Аккаунт изменился. Повтори действие.'));return;}
+ if(!editingOwner()||form.dataset.owner!==editingOwner()){notice(tr('Аккаунт изменился. Повтори действие.'));return;}
  savePlannerDraft(form);
  const draft=cloneEditing(data.flightDraft),owner=editingOwner();
  const missing=['dep','arr'].find(key=>!airport(resolveAirportInput(form.elements[key].value)));
