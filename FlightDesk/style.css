@@ -1870,3 +1870,19 @@ body[data-input-mode="keyboard"] :is(button,[role="button"]):focus-visible { out
 .tile-map-pin.hub-2 { background:#60b5e6; border-color:#d5f2ff; }
 .catalog-pin.hub-1 path,.map-airport.hub-1 .map-point { fill:#e6b65e; }
 .catalog-pin.hub-2 path,.map-airport.hub-2 .map-point { fill:#60b5e6; }
+
+/* Separate deliberate status changes from clock recording. */
+.flight-action-group { display:grid; gap:6px; min-width:0; padding:12px; border:1px solid var(--glass-border); border-radius:var(--control-radius); background:var(--control-glass); }
+.flight-action-group>small { color:var(--muted); font-size:11px; line-height:1.4; }
+.flight-action-group>small:first-child { color:rgb(var(--theme-rgb)); font-weight:650; }
+.flight-action-group button { width:100%; }
+.timing-action { border-style:dashed; }
+.completion-undo { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 16px; margin-bottom:16px; border:1px solid var(--glass-border); border-radius:var(--control-radius); background:var(--control-glass); }
+.cloud-diff { display:grid; gap:12px; margin:16px 0; }
+.cloud-diff-section { border:1px solid var(--glass-border); border-radius:var(--control-radius); padding:12px; background:var(--control-glass); }
+.cloud-diff-section details { margin-top:8px; }
+.cloud-diff-section li { margin:10px 0; overflow-wrap:anywhere; }
+.cloud-diff-section dl { display:grid; gap:4px; margin:8px 0; }
+.cloud-diff-section dt { color:var(--muted); font-size:12px; }
+.cloud-diff-section dd { margin:0 0 7px; white-space:pre-wrap; overflow-wrap:anywhere; }
+dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }

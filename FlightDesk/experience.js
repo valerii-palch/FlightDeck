@@ -96,7 +96,10 @@ function openAirportCard(code){
  };
 }
 
-function addAirport() {
+function addAirport(options={}) {
+ options={owner:editingOwner(),...options};
+ let finished=false;
+ const dialog=byId('dialog');
  const countries=[...countryContinents.keys()].sort((a,b)=>countryName(a).localeCompare(countryName(b),appLanguage()));
  openDialog(`<h2>${tr("Добавить аэропорт")}</h2>
  <label class="airport-directory">${tr('Мировой справочник')}<input id="airportDirectoryQuery" type="search" autocomplete="off" placeholder="${tr('ICAO, IATA или город')}"></label>
@@ -113,6 +116,7 @@ function addAirport() {
  `<label class="full">${tr('Часовой пояс IANA')}<input name="timezone" maxlength="60" placeholder="Europe/Moscow"></label>`+
  airportSceneryDetails()+
  `<div class="full controls"><button class="primary">${tr("Добавить")}</button><button type="button" data-action="close">${tr("Отмена")}</button></div></form>`);
+ if(options.onCancel)dialog.addEventListener('close',()=>{if(!finished)options.onCancel();},{once:true});
  const lookup=byId('airportDirectoryQuery'), results=byId('airportDirectoryResults');
  lookup.oninput=()=>{
   const term=lookup.value.trim().toLocaleLowerCase();
@@ -155,6 +159,7 @@ function addAirport() {
  form.onsubmit=e=>{
   e.preventDefault();
   const values=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]));
+  if(options.owner&&options.owner!==editingOwner()){notice(tr('Аккаунт изменился. Повтори действие.'));return;}
   const icao=values.icao.toUpperCase(), iata=airportIata(icao);
   const errors={icao:airport(icao)?tr("Этот ICAO уже есть в каталоге."):
    iata&&data.airports.some(a=>airportIata(a.icao)===iata)?tr("Этот IATA уже есть в каталоге."):'',
@@ -169,8 +174,10 @@ function addAirport() {
    cityRu,cityEn,nameRu,nameEn,lat:values.lat===''?null:Number(values.lat),lon:values.lon===''?null:Number(values.lon),
    developer,version,timezone:timezone||undefined,custom:true,scenery:false,gsx:false,python:false,stands:{narrow:'',wide:''}});
   airportCode=icao;airportCountryFilter=countryCode;query='';airportFilter='all';regionFilter='all';airportListPage=Math.max(0,Math.floor(filteredAirports().findIndex(a=>a.icao===icao)/airportPageSize));
-  save();byId('dialog').close();render();
+  finished=true;save();byId('dialog').close();render();
+  options.onAdded?.(icao);
  };
+ if(/^[A-Z]{4}$/.test(options.initialCode||'')){form.elements.icao.value=options.initialCode;lookup.value=options.initialCode;lookup.oninput();}
 }
 
 const pilotLevels=[

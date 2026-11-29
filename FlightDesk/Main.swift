@@ -659,13 +659,14 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/layout-check.js"), encoding: .utf8)
             let intro = try String(contentsOf: root.appendingPathComponent("tests/intro-check.js"), encoding: .utf8)
-            webView.callAsyncJavaScript(script + intro + "\nconst result = await verifyFlightLayout(theme, captureIndex); restoreFlightLayoutFixture(); const intro = await verifyIntroExperience(tourStep, language); return result + '; ' + intro;", arguments: ["theme": themes[index % 4], "captureIndex": [0, 1, 2, 6][index % 4], "tourStep": index % 5, "language": index % 2 == 0 ? "ru" : "en"], in: nil, in: .page) { result in
+            let safety = try String(contentsOf: root.appendingPathComponent("tests/p1-check.js"), encoding: .utf8)
+            webView.callAsyncJavaScript(script + intro + safety + "\nconst result = await verifyFlightLayout(theme, captureIndex); restoreFlightLayoutFixture(); const intro = await verifyIntroExperience(tourStep, language); if (safetyCheck) { restoreIntroFixture(); return result + '; ' + intro + '; ' + await verifyP1Scenarios(capture, language); } return result + '; ' + intro;", arguments: ["theme": themes[index % 4], "captureIndex": [0, 1, 2, 6][index % 4], "tourStep": index % 5, "language": index % 2 == 0 ? "ru" : "en", "safetyCheck": index == 0 || index == 5, "capture": index == 0 ? "undo" : "cloud"], in: nil, in: .page) { result in
                 switch result {
                 case .failure(let error): fputs("\(error)\n", stderr); self.captureTestSnapshot("mac-intro-failure") { exit(1) }
                 case .success(let value):
                     print(value)
                     self.captureTestSnapshot("mac-intro-\(index)-\(width)") {
-                        self.webView.evaluateJavaScript("restoreIntroFixture()") { _, error in
+                        self.webView.evaluateJavaScript(index == 0 || index == 5 ? "restoreP1Fixture()" : "restoreIntroFixture()") { _, error in
                             if let error { fputs("\(error)\n", stderr); exit(1) }
                             if index == 7 {
                                 self.webView.callAsyncJavaScript("page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});await new Promise(resolve=>setTimeout(resolve,400));return true;", arguments: [:], in: nil, in: .page) { result in

@@ -245,6 +245,18 @@ async function testApplication() {
       await page.evaluate(()=>restoreIntroFixture());
     }
     await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
+    await page.addScriptTag({content:await readFile(resolve(__dirname,'p1-check.js'),'utf8')});
+    for(const [width,height,language] of [[960,640,'ru'],[1400,900,'en']]) {
+      await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
+      console.log(await page.evaluate(language=>verifyP1Scenarios('cloud',language),language));
+      for(const scenario of ['cloud','draft','undo']) {
+        await page.evaluate(scenario=>showP1Scenario(scenario),scenario);
+        await page.waitForTimeout(200);
+        await page.screenshot({path:resolve(__dirname,'ui-artifacts/p1-'+scenario+'-'+width+'.png')});
+      }
+      await page.evaluate(()=>restoreP1Fixture());
+    }
+    await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
     await page.locator('.flight-open').click();
     await page.waitForTimeout(400);
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/card.png')});

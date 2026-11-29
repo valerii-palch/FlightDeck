@@ -59,11 +59,12 @@ function setFlightStatus(f,status,now=Date.now()) {
  return true;
 }
 function changeFlightStatus(f,status){
+ const before=cloneEditing(f);
  if(!setFlightStatus(f,status)){
   notice(tr("Прилет должен быть после вылета."));
   return;
  }
- save();
+ rememberCompletion(f,before);save();
  render();
 }
 const stampLabel = (value,date) => Number.isFinite(value)?formatTime(value,date)+' UTC':'—';
@@ -138,7 +139,7 @@ const nextStatus = {
 function nextFlightButton(f) {
  const next=nextStatus[f.status];
  return next&&workingFlight(summaryFlights())?.id===f.id
-  ? '<button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Следующий статус')+' · '+tr(next)+'</button>' : '';
+  ? '<div class="flight-action-group status-action"><small>'+tr('Статус рейса')+'</small><button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Сменить статус')+' → '+tr(next)+'</button><small>'+tr(next==='Вылетел'&&!f.atd?'Запишет фактический вылет сейчас':next==='Выполнен'&&!f.ata?'Запишет фактический прилёт сейчас':'Без изменения времени этапов')+'</small></div>' : '';
 }
 function advanceFlight(id) {
  const f=workingFlight(summaryFlights());
@@ -154,13 +155,12 @@ function recordFlightStage(f,key,stamp){
  f.stages??={};
  if(!stamp){delete f.stages[key];return;}
  f.stages[key]=stamp;
- const rank=stageStatus[key];
- if(canAdvanceStage(f)&&rank>preparationStatuses.indexOf(f.status))setFlightStatus(f,preparationStatuses[rank]);
+
 }
 function nextStageButton(next){
  if(!next)return '';
- return '<button type="button" class="preparation-next" data-next-stage="'+next[0]+'"><span>'+
-  tr('Следующий этап')+'</span><small>'+tr(next[1])+'</small></button>';
+ return '<div class="flight-action-group timing-action"><small>'+tr('Время этапа')+'</small><button type="button" class="preparation-next" data-next-stage="'+next[0]+'"><span>'+
+  tr('Записать время сейчас')+'</span><small>'+tr(next[1])+'</small></button><small>'+tr('Статус рейса не изменится')+'</small></div>';
 }
 function advanceStage(key){
  const f=flight();

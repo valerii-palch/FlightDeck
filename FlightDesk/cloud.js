@@ -64,8 +64,7 @@ async function autoSyncCloud(){
  if(cloudBusy){queueCloudSync(1000);return;}
  cloudBusy=true;
  updateCloudIndicator();
- const profileButtonIds=['cloudSync','cloudLogout'];
- if(isWindowsDesktop)profileButtonIds.push('cloudUpload','cloudDownload');
+ const profileButtonIds=['cloudSync','cloudLogout','cloudUpload','cloudDownload'];
  for(const id of profileButtonIds) byId(id)?.setAttribute('disabled','');
  const previousConflict=cloudConflict;
  let repaint=false;
@@ -165,14 +164,15 @@ async function restoreCloudSession(){
 }
 async function cloudToken(forceRefresh=false){
  if(!forceRefresh&&cloudSession.expiresAt>Date.now()+60000) return cloudSession.access_token;
+ const refreshOwner=cloudSession.user.id,refreshToken=cloudSession.refresh_token;
  if(!cloudRefresh)cloudRefresh=(async()=>{
   try {
-   await acceptCloudSession(await cloudRequest('/auth/v1/token?grant_type=refresh_token',{
-    method:'POST',body:{refresh_token:cloudSession.refresh_token}
-   }));
+   const result=await cloudRequest('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:refreshToken}});
+   if(cloudSession?.user.id!==refreshOwner||result.user?.id!==refreshOwner)throw Error('Аккаунт изменился. Повтори действие.');
+   await acceptCloudSession(result);
    return cloudSession.access_token;
   } catch(error) {
-   if([400,401,403].includes(error.status)){
+   if(cloudSession?.user.id===refreshOwner&&[400,401,403].includes(error.status)){
     await saveSession('clear');
     cloudSession=null;
     render();
@@ -217,21 +217,27 @@ function applyCloudCopy(copy){
  save(false);
 }
 
+function cloudComparable(copy,fallback){
+ return copy?{flights:copy.flights,airports:copy.airports,airportHistory:cleanAirportHistory(copy.airportHistory),
+  profileName:typeof copy.profileName==='string'?copy.profileName:fallback.profileName,
+  profilePhoto:typeof copy.profilePhoto==='string'?(validProfilePhoto(copy.profilePhoto)?copy.profilePhoto:''):fallback.profilePhoto}:null;
+}
 async function synchronizeCloud(choice='',expected,automatic=false){
- const token=await cloudToken();
+ if(choice&&(!['upload','download'].includes(choice)||expected?.confirmedChoice!==choice))throw Error('Подтверди замену после сравнения копий.');
+ const owner=cloudSession?.user.id;
+ const requireOwner=()=>{if(!owner||cloudSession?.user.id!==owner)throw Error('Аккаунт изменился. Повтори действие.');};
+ requireOwner();const token=await cloudToken();requireOwner();
  const endpoint='/rest/v1/flightdeck_journals';
- const filter='?owner_id=eq.'+encodeURIComponent(cloudSession.user.id);
+ const filter='?owner_id=eq.'+encodeURIComponent(owner);
  const rows=await cloudRequest(endpoint+filter+'&select=version,journal',{token});
- const remote=rows[0];
+ requireOwner();const remote=rows[0];
  const local=cloudSnapshot();
  if(remote&&!validBackup(remote.journal)) throw Error('Формат облачного журнала не поддерживается.');
- if(choice&&(!cloudSame(expected.local,local)||expected.version!==(remote?.version??null))){
+ if(choice&&(expected.owner!==owner||!cloudSame(expected.local,local)||expected.version!==(remote?.version??null)||!cloudSame(cloudComparable(expected.remote,local),cloudComparable(remote?.journal,local)))){
   throw Error('Журнал изменился. Нажми «Синхронизировать» и проверь копии снова.');
  }
- if(!remote&&cloudBase&&choice!=='upload')return {version:null,local,remote:null};
- const remoteJournal=remote?{...remote.journal,
-  profileName:typeof remote.journal.profileName==='string'?remote.journal.profileName:local.profileName,
-  profilePhoto:typeof remote.journal.profilePhoto==='string'?(validProfilePhoto(remote.journal.profilePhoto)?remote.journal.profilePhoto:''):local.profilePhoto}:null;
+ if(!remote&&cloudBase&&choice!=='upload')return {owner,version:null,local,remote:null};
+ const remoteJournal=cloudComparable(remote?.journal,local);
  // The logbook remains one unit. Each profile field can sync independently of a logbook conflict.
  const split=copy=>copy&&[{flights:copy.flights,airports:copy.airports,airportHistory:cleanAirportHistory(copy.airportHistory)},copy.profileName??'',copy.profilePhoto??''];
  const join=([journal,profileName,profilePhoto])=>({...journal,profileName,profilePhoto});
@@ -255,11 +261,13 @@ async function synchronizeCloud(choice='',expected,automatic=false){
   const body={journal:remoteTarget,version:version+1};
   const updated=await cloudRequest(remote?endpoint+filter+'&version=eq.'+remote.version:endpoint,{
    token,method:remote?'PATCH':'POST',representation:true,
-   body:remote?body:{...body,owner_id:cloudSession.user.id}
+   body:remote?body:{...body,owner_id:owner}
   });
   if(!updated?.length) throw Error('Облачный журнал изменился. Нажми «Синхронизировать» еще раз.');
   version=body.version;
  }
+ requireOwner();
+ if(choice&&!cloudSame(local,cloudSnapshot())){cloudConflict={owner,version,local:cloudSnapshot(),remote:remoteTarget};throw Error('Журнал изменился. Нажми «Синхронизировать» и проверь копии снова.');}
  const current=split(cloudSnapshot());
  const safeCopy=join(localTarget.map((value,index)=>cloudSame(current[index],here[index])?value:current[index]));
  const applied=!cloudSame(join(current),safeCopy);
@@ -267,7 +275,7 @@ async function synchronizeCloud(choice='',expected,automatic=false){
  cloudBase=join(merged.map((value,index)=>value??prior?.[index]??empty[index]));
  cloudRemoteBase=join(merged.map((value,index)=>value??previousRemote?.[index]??empty[index]));
  rememberCloudCheckpoint();
- if(conflicted)return {version,local:cloudSnapshot(),remote:remoteTarget,applied};
+ if(conflicted)return {owner,version,local:cloudSnapshot(),remote:remoteTarget,applied};
  return {message:write?'Локальный журнал сохранен в облаке.':applied?'Облачный журнал загружен.':'Журналы совпадают.',applied};
 }
 
@@ -311,7 +319,7 @@ async function clearCloudCollection(kind) {
   if(cloudSession?.user.id!==owner)throw Error('Аккаунт изменился. Повтори действие.');
   cloudBase=journal;cloudRemoteBase=journal;
   if(!cloudSame(local,cloudSnapshot())){
-   cloudConflict={version:body.version,local:cloudSnapshot(),remote:journal};
+   cloudConflict={owner,version:body.version,local:cloudSnapshot(),remote:journal};
    rememberCloudCheckpoint();
    throw Error('Данные изменились во время очистки. Проверь облачный конфликт.');
   }
@@ -323,13 +331,13 @@ async function clearCloudCollection(kind) {
  }finally{cloudBusy=false;}
 }
 
-function windowsCloudConflict({local,remote},disabled){
+function cloudConflictPanel({local,remote},disabled){
  const compare=(title,copy)=>`<div class="strip row"><strong>${tr(title)}</strong><span>${tr('Рейсы')}: ${copy.flights.length} · ${tr('Аэропорты')}: ${copy.airports.length}</span></div>`;
  return `<div class="cloud-conflict stack facts">
  <h3>${tr('Копии журнала различаются')}</h3>
  ${remote?`<p>${tr('Выбери, какую копию сохранить. Она заменит данные во второй копии. Файл JSON для синхронизации не нужен.')}</p>
  ${compare('На этом компьютере',local)}${compare('В облаке',remote)}
- <div class="controls"><button id="cloudDownload"${disabled}>${tr('Заменить данные на компьютере')}</button><button id="cloudUpload"${disabled}>${tr('Заменить данные в облаке')}</button></div>`:
+ <div class="controls"><button id="cloudDownload"${disabled}>${tr('Сравнить перед заменой на компьютере')}</button><button id="cloudUpload"${disabled}>${tr('Сравнить перед заменой в облаке')}</button></div>`:
  `<p>${tr('В облаке нет копии журнала. Можно загрузить данные с этого компьютера.')}</p><button id="cloudUpload"${disabled}>${tr('Загрузить в облако')}</button>`}
  <div class="controls"><button type="button" data-action="export-backup">${tr('Сохранить локальную копию в JSON')}</button></div></div>`;
 }
@@ -340,10 +348,7 @@ function cloudProfilePanel(){
  return `<section class="panel facts cloud-profile" aria-labelledby="cloudHeading"><h2 id="cloudHeading"${isWindowsDesktop?' tabindex="-1"':''}>${tr("Аккаунт и синхронизация")}</h2>`+
  `<p>${tr("Вход выполнен как")} <strong>`+esc(cloudSession.user.email)+'</strong></p>'+
  '<div class="controls facts"><button id="cloudSync" class="primary"'+disabled+`>${tr("Синхронизировать")}</button></div>`+
- (conflict?(isWindowsDesktop?windowsCloudConflict(conflict,disabled):'<div class="cloud-conflict facts">'+(conflict.remote?
- `<p>${tr("Копии различаются. Локально:")} `+conflict.local.flights.length+' '+tr('рейсов ·')+' '+esc(conflict.local.profileName)+'. '+tr('В облаке:')+' '+conflict.remote.flights.length+' '+tr('рейсов')+(conflict.remote.profileName?' · '+esc(conflict.remote.profileName):'')+'.</p>'+
- '<div class="controls facts"><button id="cloudDownload"'+disabled+`>${tr("Использовать облачную копию")}</button><button id="cloudUpload"`+disabled+`>${tr("Использовать локальную копию")}</button><button data-action="backup">${tr("Резервная копия")}</button></div>`:
- `<p>${tr("Облачной копии пока нет.")}</p><button id="cloudUpload" class="facts"`+disabled+`>${tr("Загрузить в облако")}</button>`)+'</div>'):'')+
+ (conflict?cloudConflictPanel(conflict,disabled):'')+
  `<p class="muted facts">${tr("Синхронизируются имя, фотография профиля, рейсы и аэропорты.")}</p>`+
  '<p id="cloudStatus" class="muted" role="status">'+esc(cloudBusy?tr("Подождите…"):cloudMessage(cloudStatus))+'</p></section>';
 }
@@ -383,15 +388,14 @@ function bindCloudProfile(){
  }
  if(!cloudSession) return;
  const sync=async(choice,expected)=>{
-  if(!isWindowsDesktop)cloudConflict=null;
   const result=await synchronizeCloud(choice,expected);
   if(result.message){cloudConflict=null;cloudState='ready';return result.message;}
   cloudConflict=result;
  };
  const conflict=cloudConflict;
  byId('cloudSync').onclick=()=>perform(()=>sync());
- if(byId('cloudUpload')) byId('cloudUpload').onclick=()=>perform(()=>sync('upload',conflict));
- if(byId('cloudDownload')) byId('cloudDownload').onclick=()=>perform(()=>sync('download',conflict));
+ if(byId('cloudUpload')) byId('cloudUpload').onclick=()=>reviewCloudReplacement('upload',conflict);
+ if(byId('cloudDownload')) byId('cloudDownload').onclick=()=>reviewCloudReplacement('download',conflict);
  byId('cloudLogout').onclick=()=>perform(async()=>{
   try {await cloudRequest('/auth/v1/logout?scope=local',{method:'POST',token:await cloudToken()});}
   finally {

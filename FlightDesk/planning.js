@@ -107,6 +107,8 @@ function bindRouteTimes(form,explicitArrivalDate){
  const timeOf=key=>parseFlightTime(fields[key].value);
  const utc=(date,time)=>clockOn(dateOf(date),timeOf(time));
  let manualArrival=!!explicitArrivalDate;
+ form.routeDraftState=()=>manualArrival;
+ form.restoreRouteDraftState=value=>{manualArrival=!!value;sync();};
  const refreshArrival=()=>{
   if(!manualArrival)fields.staDate.value=displayDate(defaultArrivalDate(dateOf('date'),timeOf('std'),timeOf('sta')));
  };
@@ -384,7 +386,7 @@ function bindPlanningSteps(form){
  function openStep(index,animate=true){
   const direction=Math.sign(index-step);
   stepMotion?.cancel();
-  step=index;
+  step=index;form.dataset.planningStep=String(index);
   steps.forEach((section,i)=>section.hidden=i!==step);
   indicators.forEach((item,i)=>i===step?item.setAttribute('aria-current','step'):item.removeAttribute('aria-current'));
   byId('plannerBack').hidden=step===0;
@@ -453,6 +455,7 @@ function bindPlanningSteps(form){
  },true);
  const timer=setInterval(()=>{if(!form.isConnected)clearInterval(timer);else updateClocks();},1000);
  byId('dialog').addEventListener('close',()=>clearInterval(timer),{once:true});
+ form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;openStep(Math.max(0,Math.min(steps.length-1,Number(index)||0)),false);};
  openStep(0);
 }
 
@@ -640,9 +643,11 @@ function editActualFlight(existing,divert=false,parent=null) {
    fields.ata.setCustomValidity(tr('Проверь порядок времени участков рейса.'));form.reportValidity();return;
   }
   result.actualMinutes=actualFlightMinutes(result)??legacyFlightMinutes(existing,result);
+  const completionBefore=cloneEditing(parent?parent.continuation:existing);
   if(parent)Object.assign(parent.continuation,{...patch,status:result.status,atd:result.atd,ata:result.ata,
    atdDate:result.atdDate,ataDate:result.ataDate,actualMinutes:result.actualMinutes});
   else Object.assign(existing,result);
+  rememberCompletion(parent||existing,completionBefore,parent?'continuation':'flight');
   save();render();byId('dialog').close();
  };
 }
