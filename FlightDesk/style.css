@@ -1886,3 +1886,6 @@ body[data-input-mode="keyboard"] :is(button,[role="button"]):focus-visible { out
 .cloud-diff-section dt { color:var(--muted); font-size:12px; }
 .cloud-diff-section dd { margin:0 0 7px; white-space:pre-wrap; overflow-wrap:anywhere; }
 dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }
+
+.cloud-diff summary:focus-visible { outline:2px solid rgb(var(--theme-rgb)); outline-offset:3px; border-radius:6px; }
+#cloudReviewTitle:focus { outline:none; }

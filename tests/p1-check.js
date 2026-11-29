@@ -66,6 +66,7 @@ async function verifyP1Scenarios(capture='cloud',language='ru'){
  const original=cloneEditing(cloudSnapshot());
  const conflict=()=>({owner:editingOwner(),version:backend.version,local:cloudSnapshot(),remote:cloneEditing(backend.journal)});
  page='pilot';cloudConflict=conflict();render();byId('cloudDownload').click();
+ check(byId('dialog').getAttribute('aria-labelledby')==='cloudReviewTitle','comparison dialog is named');
  check(byId('confirmReplacement').disabled&&!byId('replacementConsent').checked,'replacement requires separate unchecked consent');
  const comparison=byId('dialog').querySelector('.cloud-diff').textContent;
  if(language==='en')check(!/[А-Яа-яЁё]/.test(comparison),'comparison labels and canonical statuses are translated');

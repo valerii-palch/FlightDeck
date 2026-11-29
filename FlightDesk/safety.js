@@ -145,11 +145,12 @@ function reviewCloudReplacement(choice,conflict){
  const download=choice==='download',source=download?expected.remote:expected.local,target=download?expected.local:expected.remote;
  if(!source)return;
  const title=tr(download?'Заменить данные на компьютере':'Заменить данные в облаке');
- openDialog('<h2>'+title+'</h2><p>'+tr('Проверь изменения. Будет заменена вся выбранная копия, включая рейсы, аэропорты и профиль.')+'</p>'+
+ openDialog('<h2 id="cloudReviewTitle" tabindex="-1">'+title+'</h2><p>'+tr('Проверь изменения. Будет заменена вся выбранная копия, включая рейсы, аэропорты и профиль.')+'</p>'+
   '<p class="muted">'+tr('Удалённые и изменённые данные будут заменены. Последующая синхронизация передаст изменения на другие устройства.')+'</p>'+
   '<div class="cloud-diff">'+cloudDifferenceHTML(source,target)+'</div><label class="clear-confirm"><input id="replacementConsent" type="checkbox">'+tr('Я проверил различия и подтверждаю замену этой копии.')+'</label>'+
   '<p id="replacementStatus" role="status" aria-live="polite"></p><div class="controls"><button data-action="close">'+tr('Отмена')+'</button><button id="confirmReplacement" type="button" disabled>'+title+'</button></div>','cloud-review');
  const dialog=byId('dialog'),consent=byId('replacementConsent'),button=byId('confirmReplacement');
+ dialog.setAttribute('aria-labelledby','cloudReviewTitle');byId('cloudReviewTitle').focus();
  consent.onchange=()=>button.disabled=!consent.checked;
  button.onclick=async()=>{
   if(!consent.checked||cloudBusy)return;
