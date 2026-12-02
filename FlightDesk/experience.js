@@ -64,7 +64,7 @@ function openAirportCard(code){
  const parking=[['narrow','Стоянки Airbus A321'],['wide','Стоянки Airbus A350 и Boeing 777']];
  openDialog(`<header class="row"><h2 id="airportCardTitle" tabindex="-1" autofocus>${esc(airportCity(code))} · ${esc(code)}</h2>
   <button type="button" data-action="close" class="icon-button" aria-label="${tr('Закрыть')}">${toolbarIcon('close')}</button></header>
- <p class="muted">${esc(airportName(code))}</p>
+ <p class="muted">${esc(airportName(code))}</p>${weatherPanel(code,{full:true})}
  <form id="airportCardForm" class="editor stack">
   <label>${tr('Статус хаба')}<select name="hubLevel">${[[0,'Не является хабом'],[1,'Хаб первого уровня'],[2,'Хаб второго уровня']].map(([level,label])=>option(String(level),tr(label),String(hubLevel(a)))).join('')}</select></label>
   <label>${tr('Код IATA')}<input value="${esc(airportIata(code))}" placeholder="—" readonly></label>

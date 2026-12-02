@@ -65,7 +65,7 @@ async function testApplication() {
     assert.equal(await page.locator('.pilot-name h2').textContent(), 'Тестовый пилот');
 
     await page.locator('[data-action=new]').click();
-    const tabs = page.locator('[data-step-indicator]');
+    const tabs = page.locator('[data-step-indicator]:visible');
     const activeStep = () => page.locator('[data-flight-step]:visible').getAttribute('id');
     const wizardSize = () => page.locator('#dialog').evaluate(el => [el.offsetWidth, el.offsetHeight]);
     const initialWizardSize = await wizardSize();
@@ -175,6 +175,7 @@ async function testApplication() {
     assert.equal(await page.locator('#editForm [name=cargoKg]').inputValue(), '215');
     await page.locator('#plannerNext').click();
     await page.locator('#plannerSave').click();
+    if(await page.locator('#confirmReturnFlight').count())await page.locator('#dialog [data-action=close]').click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     await page.locator('[data-action=edit]').click();
     assert.equal(await page.locator('#editForm [name=note]').count(), 1);
@@ -383,24 +384,55 @@ async function testApplication() {
       console.log('PASS: live dark basemaps in the installed Windows application');
     }
 
+    await page.addScriptTag({content:await readFile(resolve(__dirname,'flight-updates-check.js'),'utf8')});
+    const featureWindow=await app.browserWindow(page);
+    for(const [width,height,language] of [[960,760,'ru'],[1400,900,'en']]){
+      await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
+      console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
+      for(const view of ['home','planner','weather']){
+        await page.evaluate(view=>captureFlightUpdateView(view),view);await page.waitForTimeout(500);
+        await page.screenshot({path:resolve(__dirname,'ui-artifacts/flight-updates-'+view+'-'+width+'.png')});
+      }
+      await page.evaluate(()=>restoreFlightUpdateFixture());
+    }
+    await featureWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
+    // Real API smoke test covers both native transport and returned decoded schema.
+    const live=await page.evaluate(async()=>{
+      const ids=['UUEE','ULLI','KJFK','EGLL'];
+      const products=await Promise.all(['metar','taf'].map(product=>window.flightDeckWeather.request(product,ids)));
+      if(!products.every(Array.isArray)||!products[0].some(r=>r.rawOb)||!products[1].some(r=>r.rawTAF))throw Error('Live AWC reports unavailable');
+      return products.map(rows=>rows.map(r=>({icao:r.icaoId,raw:!!(r.rawOb||r.rawTAF)})));
+    });console.log('PASS: live METAR/TAF API',live);
     const nativeWindow = await app.browserWindow(page);
     const initialSize = await nativeWindow.evaluate(window => window.getContentSize());
     const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize);
     assert.deepEqual(initialSize, [Math.min(1400, workArea.width), Math.min(900, workArea.height)]);
-    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
-    assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), false);
-    await page.locator('[data-window-action=fullscreen]').click();
+    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), true);
+    assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), true);
+    await page.evaluate(()=>window.flightDeckWindow.request('maximize'));
+    await waitFor(()=>nativeWindow.evaluate(window=>window.isMaximized()));
+    await page.evaluate(()=>window.flightDeckWindow.request('maximize'));
+    await waitFor(()=>nativeWindow.evaluate(window=>!window.isMaximized()));
+    assert.equal(await page.locator('[data-window-action]').count(),0);
+    for(const factor of [1,1.25,1.5,2]){
+      await page.evaluate(factor=>{},factor);
+      await nativeWindow.evaluate((window,factor)=>window.webContents.setZoomFactor(factor),factor);
+      const overlay=await page.evaluate(()=>navigator.windowControlsOverlay.getTitlebarAreaRect().toJSON());
+      assert.ok(overlay.width>0&&overlay.height>0);
+    }
+    await nativeWindow.evaluate(window=>window.webContents.setZoomFactor(1));
+    await page.keyboard.press('F11');
     await waitFor(() => nativeWindow.evaluate(window => window.isFullScreen()));
-    await page.locator('[data-window-action=fullscreen]').click();
+    await page.keyboard.press('F11');
     await waitFor(() => nativeWindow.evaluate((window, size) =>
       !window.isFullScreen() && window.getContentSize().every((dimension, index) => dimension === size[index]), initialSize));
-    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
-    await page.locator('[data-window-action=minimize]').click();
+    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), true);
+    await page.evaluate(()=>window.flightDeckWindow.request('minimize'));
     await waitFor(() => nativeWindow.evaluate(window => window.isMinimized()));
     await nativeWindow.evaluate(window => { window.restore(); window.focus(); });
     assert.deepEqual(errors, []);
     const closed = app.waitForEvent('close', { timeout: 10000 });
-    await page.locator('[data-window-action=close]').click({ noWaitAfter: true });
+    await nativeWindow.evaluate(window=>window.close());
     await closed;
     app = undefined;
     console.log('PASS: Windows startup, settings, profile, flight planning, journal, release notes, and native window actions');

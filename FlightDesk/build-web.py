@@ -31,6 +31,8 @@ html = html.replace('__EXPERIENCE__', (root / 'experience.js').read_text(encodin
 html = html.replace('__REAL_FLIGHT_DATA__', (root / 'real-flight-data.js').read_text(encoding='utf-8'))
 html = html.replace('__ONBOARDING__', (root / 'onboarding.js').read_text(encoding='utf-8').replace('__VERSION__', version))
 html = html.replace('__UPDATES__', (root / 'updates.js').read_text(encoding='utf-8'))
+html = html.replace('__AIRCRAFT__', (root / 'aircraft.js').read_text(encoding='utf-8'))
+html = html.replace('__WEATHER__', (root / 'weather.js').read_text(encoding='utf-8'))
 html = html.replace('__PLANNING__', (root / 'planning.js').read_text(encoding='utf-8'))
 html = html.replace('__GOOGLE_AUTH__', (root / 'google-auth.js').read_text(encoding='utf-8'))
 html = html.replace('__CLOUD__', (root / 'cloud.js').read_text(encoding='utf-8'))

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, safeStorage, screen, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session, shell } = require('electron');
 const { readFile, rename, rm, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 
@@ -13,6 +13,7 @@ ipcMain.handle('window-action', (event, action) => {
   if (!window) return;
   if (action === 'close') window.close();
   if (action === 'minimize') window.minimize();
+  if (action === 'maximize') { if(window.isMaximized()) window.unmaximize(); else window.maximize(); }
   if (action === 'fullscreen') {
     if (window.isFullScreen()) {
       window.setFullScreen(false);
@@ -27,6 +28,21 @@ ipcMain.handle('window-action', (event, action) => {
     });
     window.setFullScreen(true);
   }
+});
+
+ipcMain.handle('aviation-weather', async (event, product, ids) => {
+  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== appURL) throw new Error('Invalid sender');
+  if (!['metar','taf'].includes(product) || !Array.isArray(ids) || !ids.length || ids.length>25 || !ids.every(id=>typeof id==='string'&&/^[A-Z]{4}$/.test(id))) throw new Error('Invalid weather request');
+  const query=new URLSearchParams({ids:ids.join(','),format:'json'});
+  for(const path of ['data','site']){
+    const response=await net.fetch('https://aviationweather.gov/api/'+path+'/'+product+'?'+query,{headers:{'User-Agent':'FlightDeck/0.5.4 (virtual flight simulator)'},signal:AbortSignal.timeout(20000),redirect:'error'});
+    if(response.status===404&&path==='data')continue;
+    if(response.status===204)return [];
+    if(!response.ok)throw new Error('Weather HTTP '+response.status);
+    const text=await response.text();if(text.length>2000000)throw new Error('Weather response too large');
+    const rows=JSON.parse(text);if(!Array.isArray(rows))throw new Error('Invalid weather response');return rows;
+  }
+  throw new Error('Weather service unavailable');
 });
 
 ipcMain.handle('session-store', async (event, operation, value) => {
@@ -66,11 +82,15 @@ async function createWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   const window = new BrowserWindow({
     title: 'FlightDeck',
-    frame: false,
+    frame: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {color:'#090d16',symbolColor:'#d2e3fa',height:56},
     width: Math.min(1400, width),
     height: Math.min(900, height),
-    resizable: false,
-    maximizable: false,
+    resizable: true,
+    minWidth: Math.min(960,width),
+    minHeight: Math.min(640,height),
+    maximizable: true,
     fullscreenable: true,
     useContentSize: true,
     backgroundColor: '#090d16',
@@ -78,6 +98,11 @@ async function createWindow() {
     webPreferences: { preload: join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true }
   });
   window.removeMenu();
+  window.webContents.on('before-input-event',(event,input)=>{
+    if(input.type==='keyDown'&&input.key==='F11'){
+      event.preventDefault();window.setFullScreen(!window.isFullScreen());
+    }
+  });
   window.webContents.setWindowOpenHandler(({ url }) => {
     openExternalLink(url, window);
     return { action: 'deny' };

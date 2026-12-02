@@ -192,16 +192,29 @@ function resolveAirportInput(value){
  return matches.length===1?matches[0].icao:search;
 }
 const randomInteger=(min,max,random=Math.random)=>min+Math.floor(random()*(max-min+1));
-function suggestedPassengers(seats,localArrival,random=Math.random){
+function suggestedLoadPercent(localArrival,random=Math.random){
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(localArrival))return null;
  const hour=Number(localArrival.slice(0,2));
- const convenient=hour>=6&&hour<13||hour>=19&&hour<22;
- return randomInteger(Math.ceil(seats*(convenient?.8:.5)),seats,random);
+ const peak=hour>=6&&hour<=12||hour>=19||hour===0;
+ if(peak)return randomInteger(80,100,random);
+ return random()<.05?randomInteger(20,50,random):randomInteger(51,100,random);
 }
-const commercialLimit=a=>a.short==='A321'?500:2000;
+function suggestedPassengers(seats,localArrival,random=Math.random){
+ const percent=suggestedLoadPercent(localArrival,random);
+ return percent===null?null:Math.round(seats*percent/100);
+}
+const commercialLimit=a=>a.maxCargoKg;
 function suggestedPayload(pax,seats,limit,random=Math.random){
- const baggageKg=Array.from({length:pax},()=>randomInteger(16,20,random)).reduce((a,b)=>a+b,0);
- const cargoKg=1+Math.floor(Math.pow(random(),1.5-Math.min(1,pax/seats))*limit);
+ const baggageKg=Array.from({length:pax},()=>randomInteger(10,23,random)).reduce((a,b)=>a+b,0);
+ const cargoKg=Math.round(baggageKg*randomInteger(0,30,random)/100);
  return {baggageKg,cargoKg};
+}
+function generatedAircraftLoad(aircraft,pax,random=Math.random){
+ const generated=suggestedPayload(pax,aircraft.capacity,aircraft.maxCargoKg,random);
+ const allowance=Math.max(0,Math.floor(Math.min(aircraft.maxCargoKg,aircraft.mzfwKg-aircraft.emptyKg-pax*aircraft.passengerKg)));
+ // Retain every passenger's baggage; commercial cargo yields first.
+ generated.cargoKg=Math.max(0,Math.min(generated.cargoKg,allowance-generated.baggageKg));
+ return generated;
 }
 // Row numbers are used only to map the reference layouts, never displayed.
 const cabinLayouts={
@@ -316,7 +329,17 @@ function bindPlanningSteps(form){
   const times=flightTimes({date,std,sta,staDate});
   return {dep,arr,date,std,sta,staDate,times};
  };
- const clocks=steps.slice(0,2).map(section=>section.querySelector('[data-planner-clock]'));
+ const actualIndex=steps.findIndex(section=>section.id==='planner-actual');
+ const syncActualStep=()=>{
+  const enabled=fields.status.value==='Выполнен';
+  indicators[actualIndex].closest('li').hidden=!enabled;
+  for(const field of steps[actualIndex].querySelectorAll('input')){
+   field.disabled=!enabled||(/Local(?:Date)?$/.test(field.name)&&!validAirportTimezone(airportInfo(resolveAirportInput(fields[field.name.startsWith('ata')?'arr':'dep'].value))?.timezone));
+   field.required=enabled&&['atd','ata','atdDate','ataDate'].includes(field.name);
+   if(!enabled)field.setCustomValidity('');
+  }
+ };
+ const clocks=steps.map(section=>section.querySelector('[data-planner-clock]'));
  const seatMap=byId('plannerSeatMap'), loadTrack=byId('plannerLoadTrack');
  const summaryFields=[...byId('plannerSummary').querySelectorAll('[data-summary]')];
  let drawnAircraft, orderedSeats=[], cabinCounters=[], occupiedSeats=-1;
@@ -331,23 +354,24 @@ function bindPlanningSteps(form){
  const update=()=>{
   const {dep,arr,date,std,sta,staDate,times}=itinerary();
   const aircraft=aircraftFor(fields.tail.value), seats=capacity(aircraft), limit=commercialLimit(aircraft);
-  fields.pax.max=seats;fields.baggageKg.max=seats*20;fields.cargoKg.max=limit;
+  syncActualStep();
+  fields.pax.max=seats;fields.baggageKg.max=aircraft.maxCargoKg;fields.cargoKg.max=limit;
   if(airport(dep)&&airport(arr)&&date&&std&&sta){
    const key=[dep,arr,date,std,sta,staDate,aircraft.tail].join('|');
    if(key!==routeKey){
     routeKey=key;
-    if(!pending.pax)fields.pax.value=suggestedPassengers(seats,localAirportTime(arr,times.scheduledArrival));
+    if(!pending.pax)fields.pax.value=suggestedPassengers(seats,localAirportTime(arr,times.scheduledArrival))??'';
    }
+  }
    const pax=Number(fields.pax.value);
-   if(fields.pax.value!==''&&Number.isInteger(pax)&&pax>=0&&pax<=seats){
-    const key=[routeKey,pax].join('|');
+   if(!form.clearingRoute&&fields.pax.value!==''&&Number.isInteger(pax)&&pax>=0&&pax<=seats){
+    const key=[routeKey,aircraft.tail,pax].join('|');
     if(payloadKey!==key){
      payloadKey=key;
-     const suggested=suggestedPayload(pax,seats,limit);
+     const suggested=generatedAircraftLoad(aircraft,pax);
      for(const name of ['baggageKg','cargoKg'])if(!pending[name])fields[name].value=suggested[name];
     }
    }
-  }
   const occupied=Math.max(0,Math.min(seats,Math.floor(Number(fields.pax.value))||0));
   const percent=Math.round(100*occupied/seats);
   byId('plannerLoad').textContent=occupied+' / '+seats+' · '+percent+'%';
@@ -368,6 +392,7 @@ function bindPlanningSteps(form){
    }
    occupiedSeats=occupied;
   }
+  byId('plannerWeights').innerHTML=weightSummary(aircraft,Object.fromEntries(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg'].map(k=>[k,fields[k].value])));
   byId('plannerBaggage').textContent=(fields.baggageKg.value||'—')+' '+tr('кг');
   byId('plannerCargo').textContent=(fields.cargoKg.value||'—')+' '+tr('кг');
   if(step===steps.length-1){
@@ -392,8 +417,7 @@ function bindPlanningSteps(form){
   byId('plannerBack').hidden=step===0;
   byId('plannerNext').hidden=step===steps.length-1;
   byId('plannerSave').hidden=step!==steps.length-1;
-  const returnButton=byId('plannerReturn');
-  if(returnButton)returnButton.hidden=step!==steps.length-1;
+  byId('plannerClear').hidden=step!==0;
   body.scrollTop=0;
   update();
   if(animate&&direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -406,6 +430,7 @@ function bindPlanningSteps(form){
  }
  function validateBefore(index){
   for(let i=0;i<index;i++){
+   if(i===actualIndex&&fields.status.value!=='Выполнен')continue;
    const invalid=[...steps[i].querySelectorAll('input,select')].find(field=>field.willValidate&&!field.validity.valid);
    if(invalid){
     if(i!==step)openStep(i,false);
@@ -422,18 +447,22 @@ function bindPlanningSteps(form){
      }
      fields[key].value=code;
     }
-    const values=flightFormValues(form);
+    const values=flightFormValues(form,steps[0]);
     if(!values||!validateSchedule(form,values))return false;
    }
   }
   return true;
  }
  function navigateTo(index){
-  if(index!==step&&(index<step||validateBefore(index)))openStep(index);
+  if(index===actualIndex&&fields.status.value!=='Выполнен')index+=index>step?1:-1;
+  if(index>=0&&index<steps.length&&index!==step&&(index<step||validateBefore(index)))openStep(index);
  }
  form.addEventListener('input',event=>{
   const name=event.target.name;
   if(Object.hasOwn(pending,name))pending[name]=event.target.value!=='';
+  if(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg','tail'].includes(name))fields.cargoKg.setCustomValidity('');
+  if(name==='pax'){pending.baggageKg=pending.cargoKg=false;payloadKey='';}
+  if(name==='baggageKg'&&!pending.cargoKg){fields.cargoKg.value=Math.round(Number(fields.baggageKg.value)*randomInteger(0,30)/100);}
   update();
  });
  form.addEventListener('invalid',event=>{
@@ -443,6 +472,26 @@ function bindPlanningSteps(form){
    event.target.focus();
   }
  },true);
+ byId('plannerGenerate').onclick=()=>{
+  const route=itinerary(),local=localAirportTime(route.arr,route.times.scheduledArrival);
+  const a=aircraftFor(fields.tail.value),pax=suggestedPassengers(capacity(a),local);
+  if(pax===null){notice(tr('Для генерации укажи местное время прибытия и часовой пояс аэропорта.'));return;}
+  for(const key of Object.keys(pending))pending[key]=true;
+  fields.pax.value=pax;
+  const payload=generatedAircraftLoad(a,pax);
+  fields.baggageKg.value=payload.baggageKg;fields.cargoKg.value=payload.cargoKg;
+  update();form.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+ byId('plannerClear').onclick=()=>{
+  form.clearingRoute=true;
+  for(const field of steps[0].querySelectorAll('input,select')){
+   field.value=field.tagName==='SELECT'?field.options[0]?.value||'':'';field.setCustomValidity('');
+  }
+  form.restoreRouteDraftState(false);
+  routeKey='';
+  byId('scheduledDuration').textContent=byId('durationEstimate').textContent='—';byId('durationSource').textContent='';
+  update();form.dispatchEvent(new Event('input',{bubbles:true}));form.clearingRoute=false;
+ };
  indicators.forEach((button,index)=>{button.onclick=()=>navigateTo(index);});
  byId('plannerBack').onclick=()=>navigateTo(step-1);
  byId('plannerNext').onclick=()=>navigateTo(step+1);
@@ -455,7 +504,7 @@ function bindPlanningSteps(form){
  },true);
  const timer=setInterval(()=>{if(!form.isConnected)clearInterval(timer);else updateClocks();},1000);
  byId('dialog').addEventListener('close',()=>clearInterval(timer),{once:true});
- form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;openStep(Math.max(0,Math.min(steps.length-1,Number(index)||0)),false);};
+ form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;syncActualStep();const target=Math.max(0,Math.min(steps.length-1,Number(index)||0));openStep(target===actualIndex&&fields.status.value!=='Выполнен'?target+1:target,false);form.syncCompletedTimes?.();};
  openStep(0);
 }
 
@@ -677,4 +726,40 @@ function bindStageLocalTimes(form,code) {
  form.addEventListener('change',sync);
  sync();
  return sync;
+}
+
+function offerReturnFlight(result){
+ const times=flightTimes(result);
+ openDialog('<h2>'+tr('Хотите добавить обратный рейс?')+'</h2><div class="controls"><button type="button" id="confirmReturnFlight" class="primary">'+tr('Добавить обратный рейс')+'</button><button type="button" data-action="close">'+tr('Нет')+'</button></div>');
+ byId('confirmReturnFlight').onclick=()=>{
+  const departure=new Date(times.scheduledArrival+60*minute).toISOString();
+  editFlight(null,false,{dep:result.arr,arr:result.dep,tail:result.tail,type:result.type,flightCode:result.flightCode,airline:result.airline,number:nextFlightNumber(result.number).split(' ').at(-1),date:departure.slice(0,10),std:departure.slice(11,16)});
+ };
+}
+function bindCompletedFlightTimes(form){
+ const fields=form.elements;
+ const pairs=[...form.querySelectorAll('[data-actual-pair]')];
+ const read=name=>fields[name].matches('[data-flight-date]')?parseDisplayDate(fields[name].value.trim()):parseFlightTime(fields[name].value);
+ const sync=event=>{
+  if(fields.status.value!=='Выполнен')return;
+  const name=event?.target?.name;
+  for(const pair of pairs){
+   const key=pair.dataset.actualPair,code=resolveAirportInput(fields[key==='ata'?'arr':'dep'].value);
+   const valid=validAirportTimezone(airportInfo(code)?.timezone);
+   const date=fields[key+'Date'],time=fields[key],localDate=fields[key+'LocalDate'],localTime=fields[key+'Local'];
+   date.disabled=time.disabled=false;localDate.disabled=localTime.disabled=!valid;
+   date.required=['atd','ata'].includes(key)||!!time.value;
+   if(name===key+'Local'||name===key+'LocalDate'){
+    localTime.setCustomValidity('');
+    if(!localTime.value){time.value='';continue;}
+    const stamp=localToUTC(code,read(key+'LocalDate'),read(key+'Local'),clockOn(read(key+'Date'),read(key)))[0];
+    if(!Number.isFinite(stamp)){localTime.setCustomValidity(tr('Не удалось определить время. Проверь дату и часовой пояс.'));continue;}
+    const iso=new Date(stamp).toISOString();date.value=displayDate(iso.slice(0,10));time.value=iso.slice(11,16);
+   }else if(!name||['dep','arr','status',key,key+'Date'].includes(name)){
+    const shown=airportLocalStamp(code,clockOn(read(key+'Date'),read(key)));
+    localDate.value=shown?displayDate(shown.slice(0,10)):'';localTime.value=shown.slice(11);localTime.setCustomValidity('');
+   }
+  }
+ };
+ form.addEventListener('input',sync);form.addEventListener('change',sync);form.syncCompletedTimes=sync;
 }

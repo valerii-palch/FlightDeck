@@ -188,7 +188,7 @@ function dashboardFlightEndpoint(code,label,planned,actual,date) {
  const city=airportCity(code), name=airportName(code);
  return '<div class="dashboard-flight-endpoint"><small>'+tr(label)+' UTC</small>'+
   flightTimeStack(planned,actual,date)+(city&&city!==code?'<span class="dashboard-city">'+esc(city)+'</span>':'')+codeLabel(code)+
-  (name&&name!==city&&name!==code?'<small class="dashboard-airport-name">'+esc(name)+'</small>':'')+'</div>';
+  (name&&name!==city&&name!==code?'<small class="dashboard-airport-name">'+esc(name)+'</small>':'')+weatherPanel(code)+'</div>';
 }
 function dashboardFlightFacts(f,times) {
  const recorded=physicalLegs(f).filter(leg=>legFlown(leg)&&(Number.isFinite(leg.actualMinutes)||
@@ -197,7 +197,7 @@ function dashboardFlightFacts(f,times) {
  const minutes=recorded.length?recorded.reduce((total,leg)=>total+loggedMinutes(leg),0):plannedMinutes;
  const item=(icon,label,value)=>'<div>'+navIcon(icon)+'<div><dt>'+tr(label)+'</dt><dd>'+value+'</dd></div></div>';
  return '<dl class="dashboard-flight-details">'+item('clock',recorded.length?'Время полета':'Время полета по плану',duration(minutes))+
-  item('pilot','Пассажиры',esc(f.pax??'—'))+'</dl>';
+  item('pilot','Пассажиры',esc(f.pax??'—'))+item('fleet','Самолёт',esc(aircraftModel(aircraftFor(f.tail)))+'<small>'+esc(f.tail)+'</small>')+item('journal','Тип рейса',esc(tr(flightType(f))))+'</dl>';
 }
 function home() {
  const rows=summaryFlights();
@@ -219,7 +219,7 @@ function home() {
  flightRouteSummary(latest)+
  '<div class="dashboard-flight-meter"><div class="dashboard-progress-track" id="dashboardFlightProgress" role="progressbar" aria-label="'+tr('Прогресс рейса')+'" aria-valuenow="'+progress+'" aria-valuetext="'+esc(routeProgressLabel(latest,progress))+'" data-flight-id="'+esc(latest.id)+'" style="--progress:'+progress+'%">'+
  '<span class="dashboard-progress-fill"></span><span class="dashboard-progress-plane" aria-hidden="true">'+planeIcon+'</span></div></div>'+
- dashboardFlightFacts(latest,times)+'<p class="latest-meta muted"><span>'+esc(aircraftModel(aircraftFor(latest.tail)))+'</span><small>'+esc(latest.tail)+'</small></p><footer class="dashboard-flight-actions"><button class="flight-open" data-flight="'+esc(latest.id)+'">'+`${tr("Открыть данные рейса")}</button>`+nextFlightButton(latest)+'</footer>':`<p class="muted">${tr("Нет запланированных или выполненных рейсов")}</p>`)+
+ dashboardFlightFacts(latest,times)+'<footer class="dashboard-flight-actions"><button class="flight-open" data-flight="'+esc(latest.id)+'">'+`${tr("Открыть данные рейса")}</button>`+nextFlightButton(latest)+'</footer>':`<p class="muted">${tr("Нет запланированных или выполненных рейсов")}</p>`)+
  '</section>'+
  `<section class="panel dashboard-card dashboard-activity" data-tone="journal"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('journal')}</span>${tr("Активность")}</h2><button data-page="journal">${tr("Журнал полетов")}</button></header><p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
  '<p>'+stats.count+` ${tr("выполнено ·")} `+duration(stats.minutes)+'</p></section>'+
@@ -257,7 +257,7 @@ function aircraftPage() {
  `<section class="panel"><h2>${tr("Пассажирский салон")}</h2><div class="strip row"><span>${tr("Всего мест")}</span><strong>`+capacity(a)+'</strong></div>'+
  a.seats.map((n,i)=>'<div class="strip row"><span>'+[tr("Эконом"),tr("Комфорт"),tr("Бизнес")][i]+'</span><strong>'+(n||'—')+'</strong></div>').join('')+
  (a.short==='B777'?`<p class="facts muted">${tr("Стоянки по списку Airbus A350")}</p>`:'')+'</section></div>'+
- `<section class="panel facts"><h2>${tr("Схема салона")}</h2>`+fleetCabinDiagram(a)+'</section>'+
+ aircraftSpecificationRows(a)+`<section class="panel facts"><h2>${tr("Схема салона")}</h2>`+fleetCabinDiagram(a)+'</section>'+
  `<section class="panel facts"><h2>${tr("Рейсы борта")}</h2>`+(rows.length?flightTable(rows):`<p class="muted">${tr("Рейсов пока нет.")}</p>`)+'</section>';
 }
 function pilot() {
@@ -297,7 +297,7 @@ function flightRouteSummary(f) {
    flightTimeStack(planned,actual,leg.date,false,estimate)+
    '<small class="route-local">'+(local?tr('Местное время')+' · '+formatTime(Date.parse(local+':00Z'),leg.date):'&nbsp;')+'</small>'+
    '<span class="route-city">'+esc(airportCity(code))+'</span>'+codeLabel(code)+
-   '<small>'+esc(airportName(code))+'</small></div>';
+   weatherPanel(code,{at:planned,historical:flown(f)||f.status==='Отменен'})+'<small>'+esc(airportName(code))+'</small></div>';
  };
  return '<div class="flight-route-summary">'+
   endpoint(leg.dep,'Вылет',times.scheduledDeparture,preflightStatuses.includes(leg.status)?NaN:times.actualDeparture)+

@@ -16,6 +16,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var window: NSWindow!
     private var windowedContentSize = NSSize(width: 1400, height: 900)
     private var unconstrainedContentMaxSize = NSSize.zero
+    private var windowedFrame: NSRect?
     private var webView: WKWebView!
     private var googleOAuth: GoogleOAuth?
     private let appUpdater = AppUpdater()
@@ -60,6 +61,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         controller.add(self, name: "exportBackup")
         controller.add(self, name: "googleSignIn")
         controller.add(self, name: "completeOnboarding")
+        controller.addScriptMessageHandler(self, contentWorld: .page, name: "aviationWeather")
+        controller.add(self, name: "copyWeather")
         if !testing {
             controller.add(self, name: "updateApplication")
             controller.addScriptMessageHandler(self, contentWorld: .page, name: "sessionStore")
@@ -122,7 +125,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         window.titlebarSeparatorStyle = .none
         window.contentView = webView
         unconstrainedContentMaxSize = window.contentMaxSize
-        lockWindowedSize()
+        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(640, windowedContentSize.height))
         let dragHandle = WindowDragHandle(frame: .zero)
         dragHandle.translatesAutoresizingMaskIntoConstraints = false
         webView.addSubview(dragHandle)
@@ -146,6 +149,17 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
+        if message.name == "aviationWeather" {
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource: "FlightDesk", withExtension: "html")?.standardizedFileURL,
+                  let body = message.body as? [String: Any], let product = body["product"] as? String,
+                  ["metar", "taf"].contains(product), let ids = body["ids"] as? [String],
+                  !ids.isEmpty, ids.count <= 25, ids.allSatisfy({ $0.range(of: "^[A-Z]{4}$", options: .regularExpression) != nil }) else {
+                replyHandler(nil, "Invalid weather request"); return
+            }
+            requestWeather(product: product, ids: ids, path: "data", reply: replyHandler)
+            return
+        }
         guard message.name == "sessionStore", message.frameInfo.isMainFrame,
               message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource: "FlightDesk", withExtension: "html")?.standardizedFileURL,
               let request = message.body as? [String: String], let operation = request["operation"] else {
@@ -188,6 +202,10 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
+        if message.name == "copyWeather", text.utf8.count <= 100000,
+           message.frameInfo.request.url?.standardizedFileURL == Bundle.main.url(forResource: "FlightDesk", withExtension: "html")?.standardizedFileURL {
+            NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string); return
+        }
         if message.name == "updateApplication" {
             if text == "check" { appUpdater.check() }
             if text == "install" { appUpdater.install() }
@@ -277,15 +295,40 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         decisionHandler(.allow)
     }
 
-    private func lockWindowedSize() {
-        window.contentMinSize = windowedContentSize
-        window.contentMaxSize = windowedContentSize
-        window.setContentSize(windowedContentSize)
+    private func requestWeather(product: String, ids: [String], path: String, reply: @escaping (Any?, String?) -> Void) {
+        var components = URLComponents(string: "https://aviationweather.gov/api/\(path)/\(product)")!
+        components.queryItems = [URLQueryItem(name: "ids", value: ids.joined(separator: ",")), URLQueryItem(name: "format", value: "json")]
+        var request = URLRequest(url: components.url!, timeoutInterval: 20)
+        request.setValue("FlightDeck/0.5.4 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+            DispatchQueue.main.async {
+                if let response = response as? HTTPURLResponse, response.statusCode == 404, path == "data" {
+                    self?.requestWeather(product: product, ids: ids, path: "site", reply: reply); return
+                }
+                guard error == nil, let response = response as? HTTPURLResponse,
+                      response.url?.host == "aviationweather.gov", (200...299).contains(response.statusCode) else {
+                    reply(nil, "Weather service unavailable"); return
+                }
+                if response.statusCode == 204 { reply([], nil); return }
+                guard let data, data.count <= 2_000_000,
+                      let rows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+                    reply(nil, "Invalid weather response"); return
+                }
+                reply(rows, nil)
+            }
+        }.resume()
     }
 
-    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
+    private func lockWindowedSize() {
+        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(640, windowedContentSize.height))
+        window.contentMaxSize = unconstrainedContentMaxSize
+        if let frame = windowedFrame { window.setFrame(frame, display: true) }
+    }
+
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { true }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
+        windowedFrame = window.frame
         window.contentMinSize = .zero
         window.contentMaxSize = unconstrainedContentMaxSize
     }
@@ -302,23 +345,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     private func alignNativeToolbar() {
-        guard let window, !window.styleMask.contains(.fullScreen),
-              let button = window.standardWindowButton(.closeButton), let webView,
-              webView.bounds.height >= toolbarHeight else { return }
-        let frame = webView.convert(button.convert(button.bounds, to: nil), from: nil)
-        let centerY = webView.isFlipped ? webView.bounds.minY + toolbarHeight / 2
-                                      : webView.bounds.maxY - toolbarHeight / 2
-        let current = webView.convert(NSPoint(x: frame.minX, y: frame.midY), to: nil)
-        let target = webView.convert(NSPoint(x: webView.bounds.minX + toolbarInset, y: centerY), to: nil)
-        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            guard let control = window.standardWindowButton(kind), let container = control.superview else { continue }
-            let origin = container.convert(current, from: nil)
-            let destination = container.convert(target, from: nil)
-            var aligned = control.frame
-            aligned.origin.x += destination.x - origin.x
-            aligned.origin.y += destination.y - origin.y
-            control.frame = aligned
-        }
+        // Standard buttons remain inside AppKit's own titlebar and hit-test bounds.
+        // Moving only their frames below that view made visible buttons unclickable.
         webView.evaluateJavaScript("document.documentElement.dataset.nativeToolbar = '';")
     }
 
@@ -640,9 +668,36 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             if let error { fputs("\(error)\n", stderr); exit(1) }
             print(result ?? "No test result")
             guard result != nil else { exit(1) }
-            self.verifyLayout()
+            self.verifyFlightUpdates()
         }
     }
+    private func verifyFlightUpdates(_ index: Int = 0) {
+        guard index < 2 else { verifyLayout(); return }
+        window.contentMinSize = .zero
+        window.contentMaxSize = NSSize(width: 2000, height: 1400)
+        window.setContentSize(NSSize(width: index == 0 ? 960 : 1400, height: index == 0 ? 760 : 900))
+        do {
+            let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let script = try String(contentsOf: root.appendingPathComponent("tests/flight-updates-check.js"), encoding: .utf8)
+            webView.callAsyncJavaScript(script + "\nreturn await verifyFlightUpdates(language);", arguments: ["language": index == 0 ? "ru" : "en"], in: nil, in: .page) { result in
+                switch result {
+                case .failure(let error): fputs("\(error)\n", stderr); self.captureTestSnapshot("mac-flight-updates-failure") { exit(1) }
+                case .success(let value):
+                    print(value)
+                    self.webView.evaluateJavaScript("captureFlightUpdateView('home')") { _, _ in
+                        self.captureTestSnapshot("mac-flight-updates-home-\(index)") {
+                            self.webView.evaluateJavaScript("captureFlightUpdateView('planner')") { _, _ in
+                                self.captureTestSnapshot("mac-flight-updates-planner-\(index)") {
+                                    self.webView.evaluateJavaScript("restoreFlightUpdateFixture()") { _, _ in self.verifyFlightUpdates(index + 1) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch { fputs("\(error)\n", stderr); exit(1) }
+    }
+
     private func verifyLayout(_ index: Int = 0) {
         if index == 0 { window.orderFrontRegardless() }
         let themes = ["morning", "day", "evening", "night"]

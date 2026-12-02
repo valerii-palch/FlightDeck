@@ -21,20 +21,20 @@ async function verifyP1Scenarios(capture='cloud',language='ru'){
  page='home';render();editFlight();
  let form=byId('editForm');
  for(const [name,value] of Object.entries({flightCode:'AFL',number:'002S',airline:'Custom airline',dep:'UUEE',arr:'ZZZZ',date:displayDate(dateUTC()),std:'23:50',sta:'01:10',staDate:displayDate(datePlus(dateUTC(),1)),pax:'0',baggageKg:'12',cargoKg:'0'}))set(form,name,value);
- form.restorePlanningStep(1);
+ form.restorePlanningStep(2);
  const before=fields(form);addPlannerAirport();
  check(!!byId('airportForm'),'airport form opened from planner');
  byId('dialog').close();await wait(80);
  form=byId('editForm');check(!!form,'cancel returns to planner');
  check(cloudSame(fields(form),before),'cancel keeps every raw field and zero values');
- check(form.dataset.planningStep==='1','planner step restored');
+ check(form.dataset.planningStep==='2','planner step restored');
  addPlannerAirport();
  const af=byId('airportForm');
  for(const [name,value] of Object.entries({icao:'ZZZZ',cityRu:'Тестовый город',nameRu:'Тестовый аэропорт',timezone:'Europe/Moscow'}))set(af,name,value);
  af.requestSubmit();await wait(100);
  form=byId('editForm');check(!!form&&!!airport('ZZZZ'),'airport saved and planner restored');
  check(cloudSame(fields(form),before),'adding an airport keeps all planner input');
- check(form.dataset.planningStep==='1','step survives airport creation');
+ check(form.dataset.planningStep==='2','step survives airport creation');
  const draftForCapture=cloneEditing(data.flightDraft);
  // The raw draft must also retain partially entered or invalid values.
  form.restorePlanningStep(0);set(form,'std','25:99');savePlannerDraft(form);addPlannerAirport();byId('dialog').close();await wait(80);

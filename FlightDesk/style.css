@@ -1889,3 +1889,44 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 
 .cloud-diff summary:focus-visible { outline:2px solid rgb(var(--theme-rgb)); outline-offset:3px; border-radius:6px; }
 #cloudReviewTitle:focus { outline:none; }
+
+/* Shared aircraft / aviation weather panels; colours keep the selected glass palette. */
+.dashboard-flight-details > div { min-width:0; min-height:82px; backdrop-filter:blur(14px); }
+.dashboard-flight-details > div > div { min-width:0; }
+.dashboard-flight-details dd { font-size:clamp(15px,1.3vw,20px); overflow-wrap:anywhere; }
+.dashboard-flight-details dd small { display:block; font-size:12px; color:var(--muted); margin-top:4px; }
+.weight-summary { padding:12px 0; }
+.aircraft-specs { overflow-wrap:anywhere; }
+.aircraft-specs .strip { gap:16px; }
+.aircraft-specs strong { text-align:right; }
+.aviation-weather { min-width:0; display:grid; gap:5px; padding:10px; border:1px solid var(--editor-edge,#d5e7ff26); border-radius:12px; background:var(--panel,#12244230); font-size:12px; text-align:left; }
+.weather-heading { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+.weather-heading button { padding:2px 8px; min-height:26px; }
+.weather-line { display:flex; gap:6px 10px; flex-wrap:wrap; align-items:center; font-variant-numeric:tabular-nums; }
+.weather-stamp { display:block; color:var(--muted); font-size:10px; overflow-wrap:anywhere; }
+.weather-icon { font-size:16px; }
+.weather-category { border:1px solid currentColor; border-radius:6px; padding:2px 5px; font-size:10px; font-weight:750; }
+.weather-category[data-category="VFR"] { color:#54db89; }.weather-category[data-category="MVFR"] { color:#69aaff; }
+.weather-category[data-category="IFR"] { color:#ff747e; }.weather-category[data-category="LIFR"] { color:#e390ff; }
+.weather-parameters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; margin:4px 0; }
+.weather-parameters dt { color:var(--muted); }.weather-parameters dd { margin:2px 0; overflow-wrap:anywhere; }
+.weather-full { padding:14px; }.weather-full pre { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; -webkit-user-select:text; font-size:12px; }
+.weather-full details { margin-top:7px; }.weather-full summary { cursor:pointer; }
+.weather-forecast,.weather-taf-period { display:grid; gap:6px; margin-top:8px; padding-top:8px; border-top:1px solid var(--editor-edge,#d5e7ff26); }
+.flight-weather-grid,.planner-weather { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:10px 0; }
+.flight-weather-grid > :last-child:nth-child(odd) { grid-column:1/-1; }
+.airport-list .aviation-weather { margin-top:8px; font-weight:400; }
+.route-summary-endpoint > .aviation-weather { grid-row:9; justify-self:stretch; align-self:stretch; margin-top:8px; }
+.route-summary-endpoint:last-child > .aviation-weather { justify-self:stretch; }
+:root[data-platform="windows"] .window-controls::before { inset:0 146px 0 0; }
+:root[data-platform="windows"] .window-right { margin-right:142px; position:relative; app-region:no-drag; }
+:root[data-platform="windows"] .desktop-controls { display:none; }
+.window-right button,.window-right time { app-region:no-drag; }
+.planner-steps { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.planner-steps li[hidden] { display:none; }
+.planner-steps:has(li[hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.flight-editor-footer > .controls:first-child { flex-wrap:wrap; }
+@media(max-width:1000px) { .flight-editor-footer { gap:8px; }.flight-editor-footer button { padding:8px 10px; } }
+@media(max-width:700px) { .flight-weather-grid,.planner-weather { grid-template-columns:1fr; }.weather-parameters { grid-template-columns:1fr; } }
+
+.flight-editor[data-planning] .flight-editor-footer > .controls:first-child { margin-right:auto; }
