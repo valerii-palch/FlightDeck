@@ -19,7 +19,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
   {status:'Уход на запасной',diversionAirport:'USPP',atd:'19:37',ata:'22:00',continuation:{date:'2026-11-28',std:'00:00',sta:'06:00',atd:'00:20',dep:'USPP',arr:'VVCR',status:'Вылетел'}}
  ];
  const verify=()=>{
-  const endpoints=[...document.querySelectorAll('.flight-route-summary .route-summary-endpoint')];
+  const endpoints=[...document.querySelectorAll('#main .flight-route-summary .route-summary-endpoint')];
   check(endpoints.length===2,'two endpoints');
   for(const selector of [':scope>small:first-child','.flight-time-stack strong','.route-local','.route-city','.code',':scope>small:last-child']) {
    const rects=endpoints.map(e=>e.querySelector(selector).getBoundingClientRect());

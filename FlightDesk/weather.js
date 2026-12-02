@@ -127,10 +127,10 @@ function weatherPanel(code,{full=false,at=null,historical=false}={}){
  if(!/^[A-Z]{4}$/.test(code||''))return '';
  return '<div class="aviation-weather'+(full?' weather-full':' weather-compact')+'" data-weather-code="'+esc(code)+'"'+(full?' data-weather-full':'')+(Number.isFinite(at)?' data-weather-at="'+at+'"':'')+(historical?' data-weather-historical':'')+'></div>';
 }
-function weatherStamp(code,stamp){
+function weatherStamp(code,stamp,short=false){
  if(!Number.isFinite(stamp))return '—';
  const iso=new Date(stamp).toISOString(),local=airportLocalStamp(code,stamp);
- return displayDate(iso.slice(0,10))+' '+iso.slice(11,16)+' UTC'+(local?' · '+displayDate(local.slice(0,10))+' '+local.slice(11)+' Local':'');
+ return (short?'':displayDate(iso.slice(0,10))+' ')+iso.slice(11,16)+' UTC'+(local?' · '+(short?'':displayDate(local.slice(0,10))+' ')+local.slice(11)+' Local':'');
 }
 const weatherPhenomena={MI:'Мелкий',PR:'Частичный',BC:'Местами',DR:'Позёмок',BL:'Низовая метель',SH:'Ливень',TS:'Гроза',FZ:'Переохлаждённые',
  DZ:'Морось',RA:'Дождь',SN:'Снег',SG:'Снежные зёрна',IC:'Ледяные кристаллы',PL:'Ледяная крупа',GR:'Град',GS:'Мелкий град',UP:'Неизвестные осадки',BR:'Дымка',FG:'Туман',FU:'Дым',VA:'Вулканический пепел',DU:'Пыль',SA:'Песок',HZ:'Мгла',PY:'Водяная пыль',PO:'Пыльный вихрь',SQ:'Шквал',FC:'Смерч',SS:'Песчаная буря',DS:'Пыльная буря',NSW:'Без значимых явлений'};
@@ -162,15 +162,16 @@ function weatherConditionsHTML(w,full){
 function renderWeatherPanel(node){
  const code=node.dataset.weatherCode,entry=aviationWeather.get(code),full=node.hasAttribute('data-weather-full'),historical=node.hasAttribute('data-weather-historical');
  const metar=entry.metar&&decodeAviationWeather(entry.metar),at=Number(node.dataset.weatherAt),hasAt=node.hasAttribute('data-weather-at');
+ node.title=[historical?tr('Текущая погода, не на дату рейса'):'',tr('Наблюдение')+': '+weatherStamp(code,metar?.observedAt),tr('Обновлено')+': '+weatherStamp(code,entry.metarFetchedAt)].filter(Boolean).join(' · ');
  const outdated=!metar||!Number.isFinite(metar.observedAt)||Date.now()-metar.observedAt>90*60000||Date.now()-(entry.metarFetchedAt||0)>20*60000;
  let html='<header class="weather-heading"><small>'+esc(code)+' · '+tr(historical?'Текущая погода, не на дату рейса':'Фактическая погода')+'</small>'+
  (full?'<button type="button" data-weather-refresh="'+esc(code)+'" aria-label="'+tr('Обновить погоду')+'">↻</button>':'')+'</header>';
  html+=metar?weatherConditionsHTML(metar,full):'<small class="muted">'+tr('Данные недоступны')+'</small>';
- if(metar){html+='<small class="weather-stamp">'+tr('Наблюдение')+': '+esc(weatherStamp(code,metar.observedAt))+'</small>';
+ if(metar){html+='<small class="weather-stamp">'+tr('Наблюдение')+': '+esc(weatherStamp(code,metar.observedAt,!full))+'</small>';
   if(outdated)html+='<small class="late">'+tr('Устаревшие данные')+'</small>';
  }
  if(aviationWeather.failures.has(code))html+='<small class="muted">'+tr('Не удалось обновить. Показан кеш.')+'</small>';
- if(!full)html+='<small class="weather-stamp">'+tr('Обновлено')+': '+esc(weatherStamp(code,entry.metarFetchedAt))+'</small>';
+ if(!full)html+='<small class="weather-stamp">'+tr('Обновлено')+': '+esc(Number.isFinite(entry.metarFetchedAt)?new Date(entry.metarFetchedAt).toISOString().slice(11,16)+' UTC':'—')+'</small>';
  if(full){
   html+='<small class="weather-stamp">METAR · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.metarFetchedAt))+'</small>';
   html+='<small class="weather-stamp">TAF · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.tafFetchedAt))+'</small>';
@@ -182,7 +183,7 @@ function renderWeatherPanel(node){
  }
  if(hasAt&&!historical){
   const forecast=forecastAt(entry.taf,at);
-  html+='<div class="weather-forecast"><small>TAF · '+tr('Прогноз на время рейса')+' · '+esc(weatherStamp(code,at))+'</small>'+
+  html+='<div class="weather-forecast"><small>TAF · '+tr('Прогноз на время рейса')+' · '+esc(weatherStamp(code,at,!full))+'</small>'+
    (forecast?weatherConditionsHTML(forecast.conditions,full)+forecast.alternatives.map(p=>'<div><small>'+esc(p.label)+'</small>'+weatherConditionsHTML(p.conditions,false)+'</div>').join(''):'<small class="muted">'+tr('Прогноз на это время недоступен')+'</small>')+'</div>';
  }
  if(full){

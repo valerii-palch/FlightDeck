@@ -206,7 +206,7 @@ function suggestedPassengers(seats,localArrival,random=Math.random){
 const commercialLimit=a=>a.maxCargoKg;
 function suggestedPayload(pax,seats,limit,random=Math.random){
  const baggageKg=Array.from({length:pax},()=>randomInteger(10,23,random)).reduce((a,b)=>a+b,0);
- const cargoKg=Math.round(baggageKg*randomInteger(0,30,random)/100);
+ const cargoKg=Math.floor(baggageKg*randomInteger(0,30,random)/100);
  return {baggageKg,cargoKg};
 }
 function generatedAircraftLoad(aircraft,pax,random=Math.random){
@@ -462,7 +462,7 @@ function bindPlanningSteps(form){
   if(Object.hasOwn(pending,name))pending[name]=event.target.value!=='';
   if(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg','tail'].includes(name))fields.cargoKg.setCustomValidity('');
   if(name==='pax'){pending.baggageKg=pending.cargoKg=false;payloadKey='';}
-  if(name==='baggageKg'&&!pending.cargoKg){fields.cargoKg.value=Math.round(Number(fields.baggageKg.value)*randomInteger(0,30)/100);}
+  if(name==='baggageKg'&&!pending.cargoKg){fields.cargoKg.value=Math.floor(Number(fields.baggageKg.value)*randomInteger(0,30)/100);}
   update();
  });
  form.addEventListener('invalid',event=>{

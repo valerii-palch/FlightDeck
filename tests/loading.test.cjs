@@ -34,7 +34,8 @@ test('individual 10–23 kg baggage and commercial 0–30% are recomputed includ
  assert.deepEqual(JSON.parse(JSON.stringify(payload(0,183,11548))),{baggageKg:0,cargoKg:0});
  assert.equal(payload(10,183,11548,()=>0).baggageKg,100);
  const high=payload(10,183,11548,()=>.999999);assert.equal(high.baggageKg,230);assert.equal(high.cargoKg,69);
- let draws=[0,.999999,.5,.5];const different=payload(3,183,11548,()=>draws.shift());assert.equal(different.baggageKg,50);assert.equal(different.cargoKg,8);
+ for(let pax=1;pax<30;pax++){const w=payload(pax,183,11548,()=>.999999);assert.ok(w.cargoKg<=w.baggageKg*.3);}
+ let draws=[0,.999999,.5,.5];const different=payload(3,183,11548,()=>draws.shift());assert.equal(different.baggageKg,50);assert.equal(different.cargoKg,7);
 });
 test('fleet specifications provide payload, ZFW, TOW and LW without changing inputs',()=>{
  for(const a of fleet){
