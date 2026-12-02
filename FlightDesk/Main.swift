@@ -373,6 +373,17 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try png.write(to: folder.appendingPathComponent(name + ".png"))
+                if name.hasPrefix("mac-flight-updates-") {
+                    let size = NSSize(width: 720, height: 720 * image.size.height / image.size.width)
+                    let preview = NSImage(size: size)
+                    preview.lockFocus()
+                    image.draw(in: NSRect(origin: .zero, size: size))
+                    preview.unlockFocus()
+                    if let tiff = preview.tiffRepresentation,
+                       let jpeg = NSBitmapImageRep(data: tiff)?.representation(using: .jpeg, properties: [.compressionFactor: 0.55]) {
+                        print("FLIGHTDECK_VISUAL \(name) \(jpeg.base64EncodedString())")
+                    }
+                }
                 completion()
             } catch { fputs("\(error)\n", stderr); exit(1) }
         }

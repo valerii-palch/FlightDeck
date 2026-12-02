@@ -1006,6 +1006,7 @@ document.addEventListener('click',e=>{
  if(d.action==='export-backup'&&cloudSession) exportBackup();
 });
 document.addEventListener('keydown',e=>{
+ if(isWindowsDesktop&&e.key==='F11'){e.preventDefault();if(!e.repeat)window.flightDeckWindow.request('fullscreen').catch(()=>{});return;}
  const pin=e.target.closest('[data-catalog-pin]');
  if(pin&&['Enter',' '].includes(e.key)){e.preventDefault();openAirportCard(pin.dataset.catalogPin);return;}
  if (!e.target.closest('.fleet-carousel') || !['ArrowLeft','ArrowRight'].includes(e.key)) return;

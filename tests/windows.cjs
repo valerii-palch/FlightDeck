@@ -405,6 +405,7 @@ async function testApplication() {
       if(!products.every(Array.isArray)||!products[0].some(r=>r.rawOb)||!products[1].some(r=>r.rawTAF))throw Error('Live AWC reports unavailable');
       return products.map(rows=>rows.map(r=>({icao:r.icaoId,raw:!!(r.rawOb||r.rawTAF)})));
     });console.log('PASS: live METAR/TAF API',live);
+    require('node:child_process').execFileSync(process.execPath,[resolve(__dirname,'visual-preview.cjs')],{stdio:'inherit'});
     const nativeWindow = await app.browserWindow(page);
     const initialSize = await nativeWindow.evaluate(window => window.getContentSize());
     const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize);
