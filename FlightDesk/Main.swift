@@ -301,7 +301,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         var components = URLComponents(string: "https://aviationweather.gov/api/\(path)/\(product)")!
         components.queryItems = [URLQueryItem(name: "ids", value: ids.joined(separator: ",")), URLQueryItem(name: "format", value: "json")]
         var request = URLRequest(url: components.url!, timeoutInterval: 20)
-        request.setValue("FlightDeck/0.5.4 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FlightDeck/0.6.0 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 if let response = response as? HTTPURLResponse, response.statusCode == 404, path == "data" {

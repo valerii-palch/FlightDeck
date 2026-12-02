@@ -35,7 +35,7 @@ ipcMain.handle('aviation-weather', async (event, product, ids) => {
   if (!['metar','taf'].includes(product) || !Array.isArray(ids) || !ids.length || ids.length>25 || !ids.every(id=>typeof id==='string'&&/^[A-Z]{4}$/.test(id))) throw new Error('Invalid weather request');
   const query=new URLSearchParams({ids:ids.join(','),format:'json'});
   for(const path of ['data','site']){
-    const response=await net.fetch('https://aviationweather.gov/api/'+path+'/'+product+'?'+query,{headers:{'User-Agent':'FlightDeck/0.5.4 (virtual flight simulator)'},signal:AbortSignal.timeout(20000),redirect:'error'});
+    const response=await net.fetch('https://aviationweather.gov/api/'+path+'/'+product+'?'+query,{headers:{'User-Agent':'FlightDeck/0.6.0 (virtual flight simulator)'},signal:AbortSignal.timeout(20000),redirect:'error'});
     if(response.status===404&&path==='data')continue;
     if(response.status===204)return [];
     if(!response.ok)throw new Error('Weather HTTP '+response.status);

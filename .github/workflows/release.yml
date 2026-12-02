@@ -182,3 +182,14 @@ jobs:
             exit 1
           fi
           gh release create "$RELEASE_TAG" release-assets/* --target "$GITHUB_SHA" --title "FlightDeck $RELEASE_TAG" --notes-file "$notes" --latest
+      - name: Verify the published latest release and downloaded assets
+        if: ${{ !startsWith(github.ref, 'refs/heads/release/windows/') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          check_dir="$RUNNER_TEMP/flightdeck-published-check"
+          mkdir -p "$check_dir/assets"
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$check_dir/release.json"
+          tag="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["tag_name"])' "$check_dir/release.json")"
+          gh release download "$tag" --dir "$check_dir/assets"
+          python3 tests/release-assets-check.py "$check_dir/assets" "$check_dir/release.json"
