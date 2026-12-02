@@ -111,7 +111,7 @@ function forecastAt(input,stamp){
 class AviationWeatherService{
  constructor({request,storage,now=()=>Date.now(),onChange=()=>{},delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
   this.request=request;this.storage=storage;this.now=now;this.onChange=onChange;this.delay=delay;this.cache=new Map();this.pending=new Map();this.inflight=new Set();this.failures=new Map();this.retry=new Map();this.running=false;
-  try{const saved=JSON.parse(storage?.getItem('flightdeck.weather.v1')||'[]');for(const [id,value] of saved.slice(-500))if(/^[A-Z]{4}$/.test(id)&&value&&typeof value==='object')this.cache.set(id,value);}catch{}
+  try{const saved=JSON.parse(storage?.getItem('flightdeck.weather.v1')||'[]');for(const [id,value] of saved.slice(-500))if(/^[A-Z]{4}$/.test(id)&&value&&typeof value==='object'){if(value.metar&&value.metar.obsTime==null&&Number.isFinite(value.metarFetchedAt)){const stamp=weatherIdentity(value.metar,'metar',value.metarFetchedAt).stamp;if(Number.isFinite(stamp))value.metar={...value.metar,obsTime:stamp/1000};}this.cache.set(id,value);}}catch{}
  }
  get(code){return this.cache.get(code)||{};}
  ensure(codes,force=false){
@@ -134,7 +134,7 @@ class AviationWeatherService{
      const valid=checked.filter(x=>{if(!x.identity.valid)return false;if(product!=='taf'||x.identity.nil||x.identity.cancelled)return true;const forecast=normalizeForecast(x.record,this.now());return Number.isFinite(forecast.validTimeFrom)&&Number.isFinite(forecast.validTimeTo)&&forecast.validTimeTo>forecast.validTimeFrom&&forecast.validTimeTo*1000>x.identity.stamp;}).sort((a,b)=>b.identity.stamp-a.identity.stamp||b.identity.revision-a.identity.revision||weatherEpoch(b.record.dbPopTime??b.record.reportTime)-weatherEpoch(a.record.dbPopTime??a.record.reportTime));
      let next={...entry,[product]:entry[product]??null,[product+'FetchedAt']:this.now(),[product+'Untrusted']:checked.length>0&&!valid.length,[product+'Unavailable']:!checked.length};
      if(valid.length){const candidate=valid[0],previous=entry[product]&&weatherIdentity(entry[product],product,this.now());
-      if(!previous||!previous.valid||candidate.identity.stamp>previous.stamp||candidate.identity.stamp===previous.stamp&&(candidate.identity.revision>previous.revision||candidate.identity.revision===previous.revision&&weatherEpoch(candidate.record.dbPopTime??candidate.record.reportTime)>weatherEpoch(entry[product].dbPopTime??entry[product].reportTime)))next[product]=product==='taf'?normalizeForecast(candidate.record,this.now()):candidate.record;
+      if(!previous||!previous.valid||candidate.identity.stamp>previous.stamp||candidate.identity.stamp===previous.stamp&&(candidate.identity.revision>previous.revision||candidate.identity.revision===previous.revision&&weatherEpoch(candidate.record.dbPopTime??candidate.record.reportTime)>weatherEpoch(entry[product].dbPopTime??entry[product].reportTime)))next[product]=product==='taf'?normalizeForecast(candidate.record,this.now()):{...candidate.record,obsTime:candidate.identity.stamp/1000};
      }
      this.cache.set(id,next);this.retry.delete(key);this.failures.delete(key);
     }
@@ -220,7 +220,7 @@ function renderWeatherPanel(node){
    html+='<details class="weather-details"><summary>'+tr('Подробная информация')+'</summary>';
    if(metar)html+=weatherConditionsHTML(metar,true);
    html+='<small class="weather-stamp">METAR · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.metarFetchedAt))+'</small><small class="weather-stamp">TAF · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.tafFetchedAt))+'</small><small class="weather-stamp">TAF · '+tr('Выпущен')+': '+esc(weatherStamp(code,weatherEpoch(taf?.issueTime)))+'</small>';
-   if(forecast)html+='<small>'+tr('Прогноз на время рейса')+': '+esc(weatherStamp(code,at))+'</small>';
+   if(forecast)html+='<small>'+tr(!historical&&node.hasAttribute('data-weather-at')?'Прогноз на время рейса':'Прогноз на текущее время')+': '+esc(weatherStamp(code,at))+'</small>';
    html+='<p>METAR / SPECI</p><pre>'+esc(entry.metar?.rawOb||tr('Данные недоступны'))+'</pre><p>TAF</p><pre>'+esc(taf?.rawTAF||tr('Данные недоступны'))+'</pre>';
    for(const p of taf?.fcsts||[])html+='<div class="weather-taf-period"><small>'+esc([p.fcstChange,p.probability?p.probability+'%':'',weatherStamp(code,weatherEpoch(p.timeFrom)),weatherStamp(code,weatherEpoch(p.timeTo))].filter(Boolean).join(' · '))+'</small>'+weatherConditionsHTML(decodeAviationWeather(p),true)+'</div>';
    html+='<div class="controls"><button type="button" '+(entry.metar?.rawOb||taf?.rawTAF?'':'disabled ')+'data-weather-copy="'+esc(code)+'">'+tr('Копировать METAR/TAF')+'</button></div><small class="muted">NOAA / Aviation Weather Center · '+tr('Только для виртуальных полётов')+'</small></details>';

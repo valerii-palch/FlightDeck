@@ -98,3 +98,9 @@ test('batch size and bounded exponential retry avoid request storms without back
  now+=3600000;await service.ensure(['UUEE']);assert.equal(calls,before+2);
  const ids=Array.from({length:60},(_,i)=>'AA'+String.fromCharCode(65+Math.floor(i/26))+String.fromCharCode(65+i%26));await service.ensure(ids);assert.ok(calls>before+2);
 });
+
+test('raw-only cached observation keeps its resolved month across a later restart',async()=>{
+ let now=Date.parse('2026-12-31T23:59Z'),text='';const storage={getItem:()=>text,setItem:(k,v)=>text=v};
+ const service=new Service({storage,now:()=>now,delay:async()=>{},request:async p=>p==='metar'?[{icaoId:'UUEE',rawOb:'METAR UUEE 312350Z 00000KT CAVOK 00/M01 Q1000'}]:[]});await service.ensure(['UUEE']);
+ now=Date.parse('2027-01-31T23:59Z');const restored=new Service({storage,now:()=>now});assert.equal(identity(restored.get('UUEE').metar,'metar',now).stamp,Date.parse('2026-12-31T23:50Z'));assert.equal(age(identity(restored.get('UUEE').metar,'metar',now).stamp,now),'stale');
+});
