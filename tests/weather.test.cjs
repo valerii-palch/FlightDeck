@@ -50,6 +50,8 @@ test('DDHHMMZ infers month and year rollover; SPECI COR AUTO NIL keep identity, 
  assert.ok(Number.isNaN(daytime('322359',epoch)));
  const missing=decode({rawOb:'METAR UUEE 010000Z NIL'},epoch);assert.ok(missing.nil);for(const key of ['temp','dewpoint','speed','gust','qnh','category'])assert.equal(missing[key],null);
  assert.equal(decode(raw,epoch).dewpoint,null);assert.equal(decode({temp:' '}).temp,null);
+ assert.equal(decode({rawOb:'00000KT M1SM SKC 10/05 Q1000'}).category,'LIFR');
+ assert.equal(decode({rawOb:'00000KT P5SM SKC 10/05 Q1000'}).category,'VFR');
 });
 test('all condition units and missing values retain their meaning',()=>{
  const calm=decode({rawOb:'METAR UUEE 010000Z 00000KT CAVOK 00/M01 Q0998'});assert.equal(calm.direction,0);assert.equal(calm.speed,0);assert.equal(calm.gust,null);assert.equal(calm.temp,0);assert.equal(calm.qnh,998);

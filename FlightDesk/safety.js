@@ -31,8 +31,8 @@ function bindPlannerDraft(form,resume){
  form.addEventListener('input',schedule);form.addEventListener('change',schedule);
  form.addEventListener('plannerstepchange',()=>{clearTimeout(timer);savePlannerDraft(form);});
  const flush=()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);};
- window.addEventListener('pagehide',flush);
- byId('dialog').addEventListener('close',()=>window.removeEventListener('pagehide',flush),{once:true});
+ window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',flush);
+ byId('dialog').addEventListener('close',()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);},{once:true});
  byId('dialog').addEventListener('close',()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);},{once:true});
 }
 function requestNewFlight(){

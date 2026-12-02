@@ -53,17 +53,18 @@ function decodeAviationWeather(record={},now=Date.now()){
  const ceiling=ceilingLayers.length?ceilingLayers.some(c=>c.base===null)?null:Math.min(...ceilingLayers.map(c=>c.base)):vertVis!==null?vertVis:clear||clouds.length&&clouds.every(c=>['FEW','SCT'].includes(c.cover)&&c.base!==null)?Infinity:null;
  let visibilityMeters=visibilitySM(record.visib);visibilityMeters=visibilityMeters===null?null:visibilityMeters*1609.344;
  if(visibilityMeters===null){
-  const metric=/(?:^|\s)(\d{4})(?=\s|$)/.exec(raw),sm=/(?:^|\s)(P?\d+(?: \d+\/\d+)?|M?\d+\/\d+)SM\b/.exec(raw);
+  const metric=/(?:^|\s)(\d{4})(?=\s|$)/.exec(raw),sm=/(?:^|\s)([PM]?\d+(?: \d+\/\d+)?|[PM]?\d+\/\d+)SM\b/.exec(raw);
   if(cavok)visibilityMeters=10000;
   else if(metric)visibilityMeters=Number(metric[1])===9999?10000:Number(metric[1]);
   else if(sm){const miles=visibilitySM(sm[1]);if(miles!==null)visibilityMeters=miles*1609.344;}
  }
  if(cavok||/\b9999\b/.test(raw))visibilityMeters=10000;
+ const visibilityRelation=/\bM\d+(?:\/\d+)?SM\b/.test(raw)||String(record.visib??'').startsWith('M')?'less':/\bP\d+(?:\/\d+)?SM\b/.test(raw)||String(record.visib??'').endsWith('+')?'greater':cavok||/\b9999\b/.test(raw)?'atLeast':'';
  const direction=record.wdir==='VRB'||wind?.[1]==='VRB'?'VRB':weatherNumber(record.wdir)??weatherNumber(wind?.[1]);
  const wx=record.wxString??[...raw.matchAll(/(?:^|\s)([+-]?(?:VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS){1,3})(?=\s|$)/g)].map(m=>m[1]).join(' ');
  return {raw,nil,observedAt:weatherIdentity(record,'metar',now).stamp,temp:nil?null:weatherNumber(record.temp)??signed(temperature?.[1]),
   dewpoint:nil?null:weatherNumber(record.dewp)??signed(temperature?.[2]),direction:nil?null:direction,speed:nil?null:weatherNumber(record.wspd)??(wind?Number(wind[2])*factor:null),gust:nil?null:weatherNumber(record.wgst)??(wind?.[3]?Number(wind[3])*factor:null),
-  variableSector:/\b(\d{3}V\d{3})\b/.exec(raw)?.[1]||'',visibilityMeters:nil?null:visibilityMeters,visibilityAtLeast:cavok||/\b9999\b|\bP\d+SM\b/.test(raw)||String(record.visib??'').endsWith('+'),qnh:nil?null:weatherNumber(record.altim)??(altimeter?altimeter[0]==='Q'?Number(altimeter.slice(1)):Number(altimeter.slice(1))*.338638867:null),clouds:nil?[]:clouds,ceiling:nil?null:ceiling,wx:nil?'':wx,cavok,category:nil?null:flightCategory(visibilityMeters,ceiling)};
+  variableSector:/\b(\d{3}V\d{3})\b/.exec(raw)?.[1]||'',visibilityMeters:nil?null:visibilityMeters,visibilityAtLeast:cavok||/\b9999\b|\bP\d+SM\b/.test(raw)||String(record.visib??'').endsWith('+'),qnh:nil?null:weatherNumber(record.altim)??(altimeter?altimeter[0]==='Q'?Number(altimeter.slice(1)):Number(altimeter.slice(1))*.338638867:null),clouds:nil?[]:clouds,ceiling:nil?null:ceiling,wx:nil?'':wx,cavok,visibilityRelation,category:nil?null:flightCategory(visibilityMeters===null?null:visibilityMeters+(visibilityRelation==='less'?-1e-6:visibilityRelation==='greater'?1e-6:0),ceiling)};
 }
 function rawForecastPeriods(raw,start,end){
  const body=raw.replace(/^.*?\b\d{4}\/\d{4}\s*/,''),changes=[...body.matchAll(/\b(FM\d{6}|(?:PROB(?:30|40)(?:\s+TEMPO)?|TEMPO|BECMG)\s+\d{4}\/\d{4})\b/g)];
@@ -105,7 +106,7 @@ function forecastAt(input,stamp){
   if(period.visib!=null||period.clouds?.length)prevailing.cavok=period.cavok===true;
  }
  if(!prevailing)return null;
- return {conditions:decodeAviationWeather(prevailing),alternatives:alternatives.map(p=>({label:[p.fcstChange,p.probability?p.probability+'%':''].filter(Boolean).join(' '),conditions:decodeAviationWeather({...prevailing,...p,...(p.visib!=null||p.clouds?.length?{cavok:p.cavok===true}:{})})}))};
+ return {conditions:decodeAviationWeather(prevailing),alternatives:alternatives.map(p=>({label:[p.fcstChange,p.probability?p.probability+'%':''].filter(Boolean).join(' '),conditions:decodeAviationWeather({...prevailing,...p,...(p.visib!=null||p.clouds?.length?{cavok:p.cavok===true}:{}),...(p.wspd!=null?{wgst:p.wgst??null}:{})})}))};
 }
 class AviationWeatherService{
  constructor({request,storage,now=()=>Date.now(),onChange=()=>{},delay=ms=>new Promise(r=>setTimeout(r,ms))}={}){
@@ -117,7 +118,7 @@ class AviationWeatherService{
   for(const id of [...new Set(codes)].filter(c=>/^[A-Z]{4}$/.test(c)))for(const product of ['metar','taf']){
    const key=product+':'+id,entry=this.get(id),retry=this.retry.get(key),interval=weatherPolicy[product+'Interval'];
    if(this.inflight.has(key)||this.pending.has(key)||(!force&&retry&&this.now()<retry.next))continue;
-   if(force||!Number.isFinite(entry[product+'FetchedAt'])||this.now()-entry[product+'FetchedAt']>=interval)this.pending.set(key,{id,product});
+   if(force||!Number.isFinite(entry[product+'FetchedAt'])||entry[product+'FetchedAt']>this.now()+weatherPolicy.futureMinutes*60000||this.now()-entry[product+'FetchedAt']>=interval)this.pending.set(key,{id,product});
   }
   if(!this.running)this.work=this.drain();return this.work||Promise.resolve();
  }
@@ -179,7 +180,7 @@ function describeWeather(wx){
 function weatherConditionsHTML(w,full){
  const value=(n,unit)=>n===null?'—':Math.round(n*10)/10+unit;
  const wind=(w.direction===null?'—':w.direction==='VRB'?'VRB':w.direction+'°')+' '+value(w.speed,' kt')+(w.gust===null?'':' G'+value(w.gust,' kt'))+(w.variableSector?' · '+w.variableSector:'');
- const visibility=w.visibilityMeters===null?'—':(w.visibilityAtLeast?'≥ ':'')+(w.visibilityMeters>=1000?value(w.visibilityMeters/1000,' '+tr('км')):value(w.visibilityMeters,' '+tr('м')));
+ const visibility=w.visibilityMeters===null?'—':(w.visibilityRelation==='less'?'&lt; ':w.visibilityRelation==='greater'?'> ':w.visibilityAtLeast?'≥ ':'')+(w.visibilityMeters>=1000?value(w.visibilityMeters/1000,' '+tr('км')):value(w.visibilityMeters,' '+tr('м')));
  const icon=w.wx?.includes('TS')?'⛈':/RA|DZ/.test(w.wx)?'☂':/SN|SG|PL/.test(w.wx)?'❄':w.ceiling!==Infinity&&w.clouds.length?'☁':w.ceiling===Infinity?'☀':'◌';
  const category='<span class="weather-category"'+(w.category?' data-category="'+w.category+'"':'')+'>'+ (w.category||tr('Н/Д'))+'</span>';
  const compact='<span class="weather-icon" aria-hidden="true">'+icon+'</span><span>'+value(w.temp,' °C')+'</span><span>'+wind+'</span><span>'+visibility+'</span>'+category;
@@ -193,7 +194,7 @@ function weatherConditionsHTML(w,full){
 function renderWeatherPanel(node){
  const placeholder=node.hasAttribute('data-weather-placeholder'),code=node.dataset.weatherCode,entry=aviationWeather.get(code),full=node.hasAttribute('data-weather-full'),home=node.hasAttribute('data-weather-home'),historical=node.hasAttribute('data-weather-historical');
  const identity=entry.metar&&weatherIdentity(entry.metar,'metar'),decoded=identity?.valid?decodeAviationWeather(entry.metar):null,metar=decoded&&!decoded.nil?decoded:null;
- const at=node.hasAttribute('data-weather-at')?Number(node.dataset.weatherAt):Date.now(),taf=entry.taf&&normalizeForecast(entry.taf),forecast=forecastAt(taf,at),status=observationStatus(metar?.observedAt);
+ const at=node.hasAttribute('data-weather-at')?Number(node.dataset.weatherAt):Date.now(),taf=entry.taf&&weatherIdentity(entry.taf,'taf').valid?normalizeForecast(entry.taf):null,forecast=forecastAt(taf,at),status=observationStatus(metar?.observedAt);
  const empty='<small class="muted">'+tr(placeholder?'Погода будет доступна после выбора аэропорта':'Данные недоступны')+'</small>';
  let html='';
  if(home){
@@ -201,7 +202,7 @@ function renderWeatherPanel(node){
   html=(historical?'<small class="weather-current-label">'+tr('Сейчас')+'</small>':'')+(metar?weatherConditionsHTML(metar,false):empty);
   node.title=[historical?tr('Текущая погода, не на дату рейса'):'',metar&&status!=='current'?tr(status==='aging'?'Устаревающие данные':'Устаревшие данные'):''].filter(Boolean).join(' · ');
  }else{
-  html='<section class="weather-observation"><header class="weather-heading"><small>'+esc(code||'')+' · METAR / SPECI'+(historical?' · '+tr('Текущая погода, не на дату рейса'):'')+'</small>'+(code?'<button type="button" data-weather-refresh="'+esc(code)+'" aria-label="'+tr('Обновить погоду')+'">↻</button>':'')+'</header>';
+  html='<section class="weather-observation"><header class="weather-heading"><small>'+(code?esc(code)+' · ':'')+'METAR / SPECI'+(historical?' · '+tr('Текущая погода, не на дату рейса'):'')+'</small>'+(code?'<button type="button" data-weather-refresh="'+esc(code)+'" aria-label="'+tr('Обновить погоду')+'">↻</button>':'')+'</header>';
   html+=metar?weatherConditionsHTML(metar,false):empty;
   html+='<small class="weather-stamp">'+tr('Наблюдение')+': '+esc(weatherStamp(code,metar?.observedAt))+'</small>';
   if(metar&&status!=='current')html+='<small class="'+(status==='stale'?'late':'weather-aging')+'">'+tr(status==='aging'?'Устаревающие данные':'Устаревшие данные')+'</small>';

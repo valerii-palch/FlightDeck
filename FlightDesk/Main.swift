@@ -9,7 +9,7 @@ final class WindowDragHandle: NSView {
     }
 }
 
-// A fresh WebKit process reads an atomically written synthetic draft, using the production startup contract.
+// A fresh WebKit view reads an atomically written synthetic draft, using the production startup contract.
 private final class DraftReloadProbe: NSObject, WKNavigationDelegate {
     private var view: WKWebView!
     private let completion: () -> Void
