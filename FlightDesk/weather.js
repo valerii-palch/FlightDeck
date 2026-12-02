@@ -24,7 +24,7 @@ function decodeAviationWeather(record={}){
  const temperature=/\b(M?\d{2})\/(M?\d{2}|\/\/)(?:\s|$)/.exec(raw);
  const signed=value=>value?Number(value.replace('M','-')):null;
  const altimeter=/\b(Q\d{4}|A\d{4})\b/.exec(raw)?.[1];
- const rawClouds=[...raw.matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?\b/g)].map(m=>({cover:m[1],base:m[2]==='///'?null:Number(m[2])*100,type:m[3]}));
+ const rawClouds=[...raw.matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?(?=\s|$)/g)].map(m=>({cover:m[1],base:m[2]==='///'?null:Number(m[2])*100,type:m[3]}));
  const clouds=Array.isArray(record.clouds)&&record.clouds.length?record.clouds.map(c=>({cover:String(c.cover||''),base:weatherNumber(c.base),type:c.type})):rawClouds;
  if(!clouds.length){const code=/\b(SKC|CLR|NSC|NCD)\b/.exec(raw)?.[1];if(code)clouds.push({cover:code,base:null});}
  const ceilingLayers=clouds.filter(c=>['BKN','OVC','VV'].includes(c.cover));
@@ -68,7 +68,8 @@ function forecastAt(taf,stamp){
    if(stamp>=from&&stamp<effective)alternatives.push({...prevailing,...period,fcstChange:'BECMG'});
    if(stamp<effective)continue;
   }else if(stamp<from)continue;
-  prevailing={...prevailing,...Object.fromEntries(Object.entries(period).filter(([,v])=>v!==null&&v!==undefined))};
+  prevailing={...(/^(FM|FROM)/.test(change)?{}:prevailing),...Object.fromEntries(Object.entries(period).filter(([,v])=>v!==null&&v!==undefined))};
+  if(period.wspd!==null&&period.wspd!==undefined)prevailing.wgst=period.wgst??null;
  }
  if(!prevailing)return null;
  return {conditions:decodeAviationWeather(prevailing),alternatives:alternatives.map(p=>({label:[p.fcstChange,p.probability? p.probability+'%':''].filter(Boolean).join(' '),conditions:decodeAviationWeather(p)}))};
@@ -188,7 +189,7 @@ function renderWeatherPanel(node){
   html+='<details><summary>METAR / SPECI · '+tr('Оригинал и расшифровка')+'</summary><pre>'+esc(entry.metar?.rawOb||tr('Данные недоступны'))+'</pre></details>';
   html+='<details><summary>TAF · '+tr('Оригинал и расшифровка')+'</summary><pre>'+esc(entry.taf?.rawTAF||tr('Данные недоступны'))+'</pre>'+
    (entry.taf?.fcsts||[]).map(p=>'<div class="weather-taf-period"><small>'+esc([p.fcstChange,p.probability?p.probability+'%':'',weatherStamp(code,weatherEpoch(p.timeFrom)),weatherStamp(code,weatherEpoch(p.timeTo))].filter(Boolean).join(' · '))+'</small>'+weatherConditionsHTML(decodeAviationWeather(p),true)+'</div>').join('')+'</details>';
-  html+='<div class="controls"><button type="button" data-weather-copy="'+esc(code)+'">'+tr('Копировать METAR/TAF')+'</button></div><small class="muted">NOAA / Aviation Weather Center · '+tr('Только для виртуальных полётов')+'</small>';
+  html+='<div class="controls"><button type="button" '+(entry.metar?.rawOb||entry.taf?.rawTAF?'':'disabled ')+'data-weather-copy="'+esc(code)+'">'+tr('Копировать METAR/TAF')+'</button></div><small class="muted">NOAA / Aviation Weather Center · '+tr('Только для виртуальных полётов')+'</small>';
  }
  if(node.innerHTML!==html)node.innerHTML=html;
 }

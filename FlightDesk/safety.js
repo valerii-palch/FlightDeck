@@ -2,7 +2,7 @@
 const editingOwner=()=>cloudSession?.user.id||'';
 const cloneEditing=value=>JSON.parse(JSON.stringify(value));
 function plannerDraft(form){
- return {owner:editingOwner(),fields:[...form.elements].filter(e=>e.name&&e.matches('input,select,textarea')).map(e=>({name:e.name,value:e.value,checked:e.checked})),
+ return {plannerVersion:2,owner:editingOwner(),fields:[...form.elements].filter(e=>e.name&&e.matches('input,select,textarea')).map(e=>({name:e.name,value:e.value,checked:e.checked})),
   step:Number(form.dataset.planningStep)||0,manualArrival:form.routeDraftState?.(),scroll:form.querySelector('.flight-editor-body')?.scrollTop||0,
   focus:document.activeElement?.form===form?document.activeElement.name:'',estimatedMinutes:form.dataset.estimatedMinutes};
 }
@@ -19,7 +19,7 @@ function restorePlannerDraft(form,draft){
  });
  restore();form.restoreRouteDraftState?.(draft.manualArrival);restore();
  if(draft.estimatedMinutes)form.dataset.estimatedMinutes=draft.estimatedMinutes;
- form.restorePlanningStep?.(draft.step);
+ form.restorePlanningStep?.(draft.plannerVersion===2?draft.step:draft.step>0?Number(draft.step)+1:0);
  form.querySelector('.flight-editor-body').scrollTop=draft.scroll||0;
  form.elements.namedItem(draft.focus)?.focus({preventScroll:true});
 }

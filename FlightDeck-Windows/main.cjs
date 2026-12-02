@@ -99,7 +99,7 @@ async function createWindow() {
   });
   window.removeMenu();
   window.webContents.on('before-input-event',(event,input)=>{
-    if(input.type==='keyDown'&&input.key==='F11'){
+    if(input.type==='keyDown'&&(input.code==='F11'||input.key==='F11')){
       event.preventDefault();window.setFullScreen(!window.isFullScreen());
     }
   });

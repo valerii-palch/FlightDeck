@@ -948,12 +948,13 @@ document.addEventListener('click',e=>{
  if(d.page){explicitAircraft=false;page=d.page;render();}
  if(d.aircraft){detailTail=d.aircraft;page='aircraft';render();}
  if(d.tail){explicitAircraft=true;pickTail(d.tail);page='center';render();}
- if(d.airportPage){airportListPage+=Number(d.airportPage);byId('airportRows').innerHTML=airportRows();document.querySelector('[data-airport-page="'+d.airportPage+'"]:not(:disabled)')?.focus();return;}
+ if(d.airportPage){airportListPage+=Number(d.airportPage);byId('airportRows').innerHTML=airportRows();mountWeatherPanels();document.querySelector('[data-airport-page="'+d.airportPage+'"]:not(:disabled)')?.focus();return;}
  if(d.airport){
   airportCode=d.airport;
   byId('airportRows').innerHTML=airportRows();
   document.querySelector('.airport-preview')?.remove();
   document.querySelector('.airport-grid').insertAdjacentHTML('beforeend',airportPreview(airport(airportCode)));
+  mountWeatherPanels();
   if(!airportPhotos[airportCode])fetchAirportPhoto(airportCode);
   document.querySelector('[data-airport="'+CSS.escape(airportCode)+'"]')?.focus();
  }

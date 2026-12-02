@@ -417,12 +417,12 @@ async function testApplication() {
     await waitFor(()=>nativeWindow.evaluate(window=>!window.isMaximized()));
     assert.equal(await page.locator('[data-window-action]').count(),0);
     for(const factor of [1,1.25,1.5,2]){
-      await page.evaluate(factor=>{},factor);
       await nativeWindow.evaluate((window,factor)=>window.webContents.setZoomFactor(factor),factor);
       const overlay=await page.evaluate(()=>navigator.windowControlsOverlay.getTitlebarAreaRect().toJSON());
       assert.ok(overlay.width>0&&overlay.height>0);
     }
     await nativeWindow.evaluate(window=>window.webContents.setZoomFactor(1));
+    await nativeWindow.evaluate(window=>{window.focus();window.webContents.focus();});
     await page.keyboard.press('F11');
     await waitFor(() => nativeWindow.evaluate(window => window.isFullScreen()));
     await page.keyboard.press('F11');
