@@ -294,7 +294,8 @@ async function testApplication() {
     });
     assert.deepEqual(await page.locator('#icaoChoices option').evaluateAll(options=>options.map(o=>o.value)),['USPP','UUEE']);
     const order=await page.locator('#editForm input').evaluateAll(inputs=>inputs.map(i=>i.name));
-    assert.ok(order.indexOf('localDeparture')<order.indexOf('std'));
+    assert.ok(order.indexOf('date')<order.indexOf('std'));
+    assert.ok(order.indexOf('std')<order.indexOf('localDeparture'));
     await page.locator('#dialog [data-action=close]').first().click();
     await page.locator('[data-action=settings]').click();
     assert.equal(await page.locator('#settingsTitle').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
