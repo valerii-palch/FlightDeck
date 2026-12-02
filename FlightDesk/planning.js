@@ -335,7 +335,7 @@ function bindPlanningSteps(form){
   indicators[actualIndex].closest('li').hidden=!enabled;
   for(const field of steps[actualIndex].querySelectorAll('input')){
    field.disabled=!enabled||(/Local(?:Date)?$/.test(field.name)&&!validAirportTimezone(airportInfo(resolveAirportInput(fields[field.name.startsWith('ata')?'arr':'dep'].value))?.timezone));
-   field.required=enabled&&['atd','ata','atdDate','ataDate'].includes(field.name);
+   field.required=enabled&&(['atd','ata','atdDate','ataDate'].includes(field.name)||field.name.startsWith('stage_')&&field.name.endsWith('Date')&&!field.name.endsWith('LocalDate')&&!!fields[field.name.slice(0,-4)].value);
    if(!enabled)field.setCustomValidity('');
   }
  };

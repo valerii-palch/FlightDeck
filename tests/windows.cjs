@@ -19,6 +19,8 @@ async function testApplication() {
       timeout: 30000
     });
     const page = await app.firstWindow();
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForFunction(()=>typeof byId==='function');
     page.setDefaultTimeout(15000);
     page.setDefaultNavigationTimeout(20000);
     const errors = [];

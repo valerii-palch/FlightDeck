@@ -514,7 +514,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           document.querySelector('[data-action=new]').click();
           check(document.querySelector('dialog[data-layout=flight] .flight-editor-footer button[type=submit]'), 'flight editor');
           const editor = byId('editForm');
-          check(!editor.elements.atd && !editor.elements.ataDate && !editor.elements.note, 'new flight has no actual times or note');
+          check(editor.elements.atd.disabled && editor.elements.ataDate.disabled && !editor.elements.note, 'scheduled flight skips actual times and note');
           const routeHeader=editor.querySelector('.planner-route-header');
           check(routeHeader.firstElementChild.querySelector('[data-utc-time]').textContent.endsWith(' UTC'), 'route UTC clock line');
           check(routeHeader.firstElementChild.querySelector('[data-utc-date]').textContent===displayDate(dateUTC()), 'route UTC date line');
@@ -637,6 +637,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           byId('plannerNext').click();
           form.requestSubmit();
           check(flight()?.tail === 'RA-73132' && flight().pax === 386, 'add 777 flight');
+          if(byId('dialog').open)byId('dialog').close();
           check(document.querySelector('main .day-offset')?.textContent==='+1', 'midnight rollover');
           const parking = document.querySelector('[data-stand=depStand]');
           check(parking.options.length > 1, '777 parking');

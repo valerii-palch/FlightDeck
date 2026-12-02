@@ -65,7 +65,7 @@ function forecastAt(taf,stamp){
    const effective=Number.isFinite(end)?end:to;
    if(stamp>=from&&stamp<effective)alternatives.push({...prevailing,...period,fcstChange:'BECMG'});
    if(stamp<effective)continue;
-  }else if(!inPeriod)continue;
+  }else if(stamp<from)continue;
   prevailing={...prevailing,...Object.fromEntries(Object.entries(period).filter(([,v])=>v!==null&&v!==undefined))};
  }
  if(!prevailing)return null;
@@ -167,6 +167,7 @@ function renderWeatherPanel(node){
   if(outdated)html+='<small class="late">'+tr('Устаревшие данные')+'</small>';
  }
  if(aviationWeather.failures.has(code))html+='<small class="muted">'+tr('Не удалось обновить. Показан кеш.')+'</small>';
+ if(!full)html+='<small class="weather-stamp">'+tr('Обновлено')+': '+esc(weatherStamp(code,entry.metarFetchedAt))+'</small>';
  if(full){
   html+='<small class="weather-stamp">METAR · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.metarFetchedAt))+'</small>';
   html+='<small class="weather-stamp">TAF · '+tr('Обновлено')+': '+esc(weatherStamp(code,entry.tafFetchedAt))+'</small>';
