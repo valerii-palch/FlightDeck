@@ -29,7 +29,20 @@ function bindPlannerDraft(form,resume){
  let timer;
  const schedule=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(form.isConnected)savePlannerDraft(form);},200);};
  form.addEventListener('input',schedule);form.addEventListener('change',schedule);
+ form.addEventListener('plannerstepchange',()=>{clearTimeout(timer);savePlannerDraft(form);});
+ const flush=()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);};
+ window.addEventListener('pagehide',flush);
+ byId('dialog').addEventListener('close',()=>window.removeEventListener('pagehide',flush),{once:true});
  byId('dialog').addEventListener('close',()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);},{once:true});
+}
+function requestNewFlight(){
+ const draft=data.flightDraft,owner=editingOwner();
+ if(!draft||draft.owner!==owner||!Array.isArray(draft.fields)){editFlight();return;}
+ const snapshot=JSON.stringify(draft);
+ openDialog('<h2>'+tr('Черновик рейса')+'</h2><p>'+tr('Продолжить сохранённое заполнение или создать новый рейс?')+'</p><div class="controls"><button type="button" class="primary" id="resumeFlightDraft">'+tr('Продолжить заполнение')+'</button><button type="button" id="newFlightDraft">'+tr('Создать новый рейс')+'</button><button type="button" data-action="close">'+tr('Отмена')+'</button></div>');
+ const current=()=>editingOwner()===owner&&JSON.stringify(data.flightDraft)===snapshot;
+ byId('resumeFlightDraft').onclick=()=>{if(current())editFlight(null,false,null,cloneEditing(draft));};
+ byId('newFlightDraft').onclick=()=>{if(!current())return;delete data.flightDraft;save(false);editFlight(null,false,{});};
 }
 function addPlannerAirport(){
  const form=byId('editForm');if(!form?.matches('[data-planning]'))return;

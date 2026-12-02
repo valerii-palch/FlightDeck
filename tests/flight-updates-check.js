@@ -2,18 +2,22 @@
 async function verifyFlightUpdates(language='ru'){
  const check=(ok,message)=>{if(!ok)throw Error('Flight updates: '+message);};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
- const snapshot={data,cloudSession,journalOwner,page,tail,selected,explicitAircraft,queueCloudSync,request:aviationWeather.request,languages:window.flightDeckSystemLanguages};
+ const snapshot={data,cloudSession,journalOwner,page,tail,selected,explicitAircraft,queueCloudSync,request:aviationWeather.request,weatherCache:new Map(aviationWeather.cache),weatherRetry:new Map(aviationWeather.retry),weatherFailures:new Map(aviationWeather.failures),languages:window.flightDeckSystemLanguages};
  queueCloudSync=()=>{};clearTimeout(cloudTimer);
  cloudSession={user:{id:'flight-updates-test',email:'virtual@example.test'},expiresAt:Date.now()+3600000};journalOwner='flight-updates-test';
  window.flightDeckSystemLanguages=[language];applyLanguage();
- const now=Math.floor(Date.now()/1000),metar=code=>({icaoId:code,obsTime:now,rawOb:`METAR ${code} 021200Z 24008G14KT 9999 SCT030 BKN060 05/02 Q1018`,temp:5,dewp:2,wdir:240,wspd:8,wgst:14,visib:'6+',altim:1018,clouds:[{cover:'SCT',base:3000},{cover:'BKN',base:6000}]}),taf=code=>({icaoId:code,issueTime:new Date().toISOString(),validTimeFrom:now-3600,validTimeTo:now+86400,rawTAF:`TAF ${code} 021100Z 0212/0312 24008KT 9999 SCT030`,fcsts:[{timeFrom:now-3600,timeTo:now+86400,wdir:240,wspd:8,visib:6,clouds:[{cover:'SCT',base:3000}]}]});
+ const now=Math.floor(Date.now()/1000),iso=new Date(now*1000).toISOString(),stamp=iso.slice(8,10)+iso.slice(11,13)+iso.slice(14,16),metar=code=>({icaoId:code,obsTime:now,rawOb:`METAR ${code} ${stamp}Z 24008G14KT 9999 SCT030 BKN060 05/02 Q1018`,temp:5,dewp:2,wdir:240,wspd:8,wgst:14,visib:'6+',altim:1018,clouds:[{cover:'SCT',base:3000},{cover:'BKN',base:6000}]}),taf=code=>({icaoId:code,issueTime:new Date().toISOString(),validTimeFrom:now-3600,validTimeTo:now+86400,rawTAF:`TAF ${code} ${stamp}Z 0212/0312 24008KT 9999 SCT030`,fcsts:[{timeFrom:now-3600,timeTo:now+86400,wdir:240,wspd:8,visib:6,clouds:[{cover:'SCT',base:3000}]}]});
+ aviationWeather.cache.clear();aviationWeather.retry.clear();aviationWeather.failures.clear();
  aviationWeather.request=async(product,ids)=>ids.map(product==='metar'?metar:taf);
  tail=fleet[0].tail;explicitAircraft=true;
  data={airports:[{icao:'UUEE',timezone:'Europe/Moscow',countryCode:'RU'},{icao:'USPP',timezone:'Asia/Yekaterinburg',countryCode:'RU'}],flights:[]};
  const set=(form,key,value)=>{const field=form.elements[key];field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};
  const fill=form=>{for(const [key,value]of Object.entries({flightCode:'AFL',number:'1201',dep:'UUEE',arr:'USPP',date:'31.12.2026',std:'23:30',sta:'01:00'}))set(form,key,value);};
  const step=()=>document.querySelector('[data-flight-step]:not([hidden])')?.id;
- page='home';render();editFlight();let form=byId('editForm');fill(form);
+ page='home';render();editFlight();let form=byId('editForm');
+ check(document.querySelectorAll('#plannerWeather [data-weather-placeholder]').length===2,'both empty route weather slots remain visible');
+ const reservedHeight=byId('plannerWeather').getBoundingClientRect().height;fill(form);
+ check(Math.abs(byId('plannerWeather').getBoundingClientRect().height-reservedHeight)<2,'weather slots do not resize when selecting airports');
  check(form.elements.localArrival.value==='06:00'&&form.elements.staDate.value==='01.01.2027','local arrival and UTC year rollover');
  check(form.elements.pax.value>=146,'morning arrival passenger peak');
  check(!byId('plannerReturn'),'return action is absent from editor');
@@ -69,7 +73,10 @@ async function verifyFlightUpdates(language='ru'){
  const count=data.flights.length;byId('plannerClear').click();
  check(step()==='planner-route'&&form.elements.dep.value===''&&form.elements.std.value===''&&byId('scheduledDuration').textContent==='—','clear only route and route calculations');
  check(form.elements.pax.value==='20'&&form.elements.baggageKg.value==='333'&&form.elements.cargoKg.value==='44'&&data.flights.length===count,'clear retains other steps and saved flights');
- savePlannerDraft(form);const draft=cloneEditing(data.flightDraft);byId('dialog').close();await wait(40);editFlight(null,false,null,draft);form=byId('editForm');
+ savePlannerDraft(form);const draft=cloneEditing(data.flightDraft);byId('dialog').close();await wait(40);
+ data.flightDraft=JSON.parse(JSON.stringify(draft));requestNewFlight();check(!!byId('resumeFlightDraft')&&!!byId('newFlightDraft'),'reopening offers continue or new');
+ byId('dialog').close();await wait(20);check(JSON.stringify(data.flightDraft)===JSON.stringify(draft),'cancel keeps saved draft');
+ requestNewFlight();byId('resumeFlightDraft').click();form=byId('editForm');
  check(form.elements.pax.value==='20'&&form.elements.baggageKg.value==='333','draft survives route clearing and resume');
  fill(form);byId('plannerNext').click();byId('plannerGenerate').click();
  check(Number(form.elements.baggageKg.value)>=Number(form.elements.pax.value)*10,'regenerate recalculates baggage');
@@ -77,7 +84,7 @@ async function verifyFlightUpdates(language='ru'){
  set(form,'baggageKg','11548');set(form,'cargoKg','1');check(byId('plannerWeights').querySelector('[role=alert]'),'overweight produces warning');
  byId('plannerNext').click();byId('plannerSave').click();check(data.flights.length===count,'overweight cannot be committed');
  byId('dialog').close();await wait(40);
- delete data.flightDraft;
+ requestNewFlight();byId('newFlightDraft').click();check(!data.flightDraft&&byId('editForm').elements.dep.value==='','new choice clears only the draft after confirmation');byId('dialog').close();await wait(30);delete data.flightDraft;
  page='home';render();check(document.querySelectorAll('.dashboard-flight-details > div').length===4,'four facts in home 2x2 grid');
  const facts=[...document.querySelectorAll('.dashboard-flight-details > div')].map(e=>e.getBoundingClientRect());
  check(Math.abs(facts[0].y-facts[1].y)<1&&facts[2].y>facts[0].y&&Math.abs(facts[2].y-facts[3].y)<1,'two equal rows');
@@ -90,14 +97,15 @@ async function verifyFlightUpdates(language='ru'){
  const weightsPanel=document.querySelector('#main .weight-summary'),weightRows=[...weightsPanel.querySelectorAll('.strip')];
  check(parseFloat(getComputedStyle(weightsPanel).paddingLeft)>=14,'weight text has inset padding');
  check(weightRows.every(e=>Math.abs(e.getBoundingClientRect().height-weightRows[0].getBoundingClientRect().height)<1),'weight row heights match');
- page='home';render();
+ page='airports';render();check(!document.querySelector('.airport-list [data-weather-code]'),'catalog list has no weather requests');
+ page='home';render();check(!document.querySelector('.weather-home .weather-stamp')&&!document.querySelector('.weather-home details'),'home weather is minimal');
  await aviationWeather.ensure(['UUEE','USPP'],true);updateWeatherPanels();
  check(document.querySelector('[data-weather-code] .weather-category')?.textContent==='VFR','actual conditions rendered');
- check(document.querySelector('[data-weather-historical]')?.textContent.includes(tr('Текущая погода, не на дату рейса')),'completed flight weather explicitly current');
+ check(document.querySelector('[data-weather-historical] .weather-current-label')?.textContent===tr('Сейчас'),'completed flight weather explicitly current');
  openAirportCard('UUEE');check(byId('dialog').textContent.includes('METAR UUEE')&&byId('dialog').textContent.includes('TAF UUEE'),'airport details show original reports');
  aviationWeather.request=async()=>{throw Error('offline fixture');};await aviationWeather.ensure(['UUEE'],true);updateWeatherPanels();
- check(byId('dialog').textContent.includes(tr('Не удалось обновить. Показан кеш.'))&&byId('dialog').textContent.includes('METAR UUEE'),'offline cache remains visible');
- window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='planner'){editFlight();fill(byId('editForm'));}else if(view==='loading'){editFlight();fill(byId('editForm'));byId('plannerNext').click();}else if(view==='fleet'){detailTail=fleet[0].tail;page='aircraft';render();document.querySelector('.aircraft-specs-grid').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){page='center';render();}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
- window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
+ check(byId('dialog').textContent.includes(tr('Нет обновления. Показан кеш.'))&&byId('dialog').textContent.includes('METAR UUEE'),'offline cache remains visible');
+ window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));byId('dialog').close();requestNewFlight();}else if(view==='planner'){editFlight();fill(byId('editForm'));}else if(view==='loading'){editFlight();fill(byId('editForm'));byId('plannerNext').click();}else if(view==='fleet'){detailTail=fleet[0].tail;page='aircraft';render();document.querySelector('.aircraft-specs-grid').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
+ window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
  return 'PASS: new flight workflow, separate actuals, return, clear/draft, loading, weight guards, 2x2 facts, METAR/TAF and offline cache ('+language+')';
 }

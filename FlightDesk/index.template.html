@@ -398,7 +398,7 @@ function airportRows() {
  return '<div class="airport-list">'+matches.slice(start,start+airportPageSize).map(a=>{
   const info=airportInfo(a.icao);
   return '<button data-airport="'+esc(a.icao)+'" class="'+(a.icao===airportCode?'active':'')+'"><span class="row">'+codeLabel(a.icao)+
-   hubBadge(a)+'<span class="airport-list-name">'+esc(airportCity(a.icao))+(appLanguage()==='ru'&&info?.cityEn?'<small lang="en">'+esc(info.cityEn)+'</small>':'')+'</span></span>'+weatherPanel(a.icao)+'</button>';
+   hubBadge(a)+'<span class="airport-list-name">'+esc(airportCity(a.icao))+(appLanguage()==='ru'&&info?.cityEn?'<small lang="en">'+esc(info.cityEn)+'</small>':'')+'</span></span></button>';
  }).join('')+`</div><div class="airport-pagination"><button data-airport-page="-1" aria-label="${tr("Предыдущая страница")}" `+(airportListPage===0?'disabled':'')+'>←</button>'+
  '<small>'+(start+1)+'–'+Math.min(matches.length,start+airportPageSize)+` ${tr("из")} `+matches.length+'</small>'+
  `<button data-airport-page="1" aria-label="${tr("Следующая страница")}" `+(airportListPage===total-1?'disabled':'')+'>→</button></div>';
@@ -1003,7 +1003,7 @@ document.addEventListener('click',e=>{
  if(d.action==='planner-airport')addPlannerAirport();
  if(d.undoCompletion)undoCompletion(d.undoCompletion);
  if(d.action==='add-airport') addAirport();
- if(d.action==='new') editFlight();
+ if(d.action==='new') requestNewFlight();
  if(d.action==='edit') editFlight(flight());
  if(d.action==='delete-flight') confirmFlightDeletion(flight());
  if(d.action==='divert') editFlight(flight(),true);

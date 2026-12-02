@@ -429,6 +429,7 @@ function bindPlanningSteps(form){
     {transform:'translateX(0)',opacity:1}
    ],{duration:isWindowsDesktop?180:360,easing:'cubic-bezier(.22,.74,.25,1)'});
   }
+ form.dispatchEvent(new Event('plannerstepchange'));
  }
  function validateBefore(index){
   for(let i=0;i<index;i++){

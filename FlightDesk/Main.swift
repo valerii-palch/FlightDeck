@@ -9,6 +9,39 @@ final class WindowDragHandle: NSView {
     }
 }
 
+// A fresh WebKit process reads an atomically written synthetic draft, using the production startup contract.
+private final class DraftReloadProbe: NSObject, WKNavigationDelegate {
+    private var view: WKWebView!
+    private let completion: () -> Void
+    init(state: String, completion: @escaping () -> Void) {
+        self.completion = completion
+        super.init()
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.addUserScript(WKUserScript(source: "window.flightDeskState = " + state + "; window.flightDeckTourCompleted = true; window.flightDeckWeather = {request: async () => []};", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        view = WKWebView(frame: NSRect(x: 0, y: 0, width: 960, height: 760), configuration: config)
+        view.navigationDelegate = self
+        let url = Bundle.main.url(forResource: "FlightDesk", withExtension: "html")!
+        view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        webView.evaluateJavaScript("""
+        (() => {
+          const draft = data.flightDraft;
+          if (!draft || draft.owner !== 'draft-disk-test' || draft.step !== 2) throw Error('Draft not restored from disk');
+          cloudSession = {user:{id:draft.owner}, expiresAt:Date.now()+3600000}; journalOwner=draft.owner; queueCloudSync=()=>{};
+          requestNewFlight(); if (!byId('resumeFlightDraft')) throw Error('Missing draft prompt after restart');
+          byId('resumeFlightDraft').click(); const form=byId('editForm');
+          if(form.dataset.planningStep!=='2'||form.elements.pax.value!=='7'||form.elements.baggageKg.value!=='140'||form.elements.cargoKg.value!=='14')throw Error('Draft values or step changed');
+          return 'PASS: macOS atomic draft file and fresh WebKit startup restore values, owner, prompt and last step';
+        })()
+        """) { value, error in
+            if let error { fputs("\(error)\n", stderr); exit(1) }
+            print(value ?? "Missing draft result"); self.completion()
+        }
+    }
+}
+
 final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     // Match the header height and horizontal inset in style.css.
     private let toolbarHeight: CGFloat = 56
@@ -17,6 +50,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var windowedContentSize = NSSize(width: 1400, height: 900)
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
+    private var draftProbe: DraftReloadProbe?
+    private var draftPersistenceChecked = false
     private var nativeControlsTest = false
     private var nativeControlsFrame = NSRect.zero
     private var webView: WKWebView!
@@ -301,7 +336,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         var components = URLComponents(string: "https://aviationweather.gov/api/\(path)/\(product)")!
         components.queryItems = [URLQueryItem(name: "ids", value: ids.joined(separator: ",")), URLQueryItem(name: "format", value: "json")]
         var request = URLRequest(url: components.url!, timeoutInterval: 20)
-        request.setValue("FlightDeck/0.6.1 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FlightDeck/0.6.2 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 if let response = response as? HTTPURLResponse, response.statusCode == 404, path == "data" {
@@ -711,7 +746,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     private func captureFlightUpdateViews(_ sizeIndex: Int, _ viewIndex: Int = 0) {
-        let views = ["home", "planner", "loading", "fuel", "fleet"]
+        let views = ["home", "empty", "planner", "loading", "fuel", "fleet", "prompt", "weather"]
         guard viewIndex < views.count else {
             webView.evaluateJavaScript("restoreFlightUpdateFixture()") { _, _ in self.verifyFlightUpdates(sizeIndex + 1) }
             return
@@ -760,6 +795,25 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         } catch { fputs("\(error)\n", stderr); exit(1) }
     }
     private func verifyNativeControls() {
+        if !draftPersistenceChecked {
+            draftPersistenceChecked = true
+            webView.evaluateJavaScript("""
+            (()=>{if(byId('dialog').open)byId('dialog').close();queueCloudSync=()=>{};cloudSession={user:{id:'draft-disk-test'},expiresAt:Date.now()+3600000};journalOwner='draft-disk-test';data={airports:[{icao:'UUEE',timezone:'Europe/Moscow'},{icao:'ULLI',timezone:'Europe/Moscow'}],flights:[]};tail=fleet[0].tail;editFlight(null,false,{dep:'UUEE',arr:'ULLI',date:'2027-01-01',std:'10:00',sta:'11:00'});const form=byId('editForm');form.restorePlanningStep(2);form.elements.pax.value='7';form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);return JSON.stringify({...data,journalOwner});})()
+            """) { value, error in
+                guard error == nil, let state = value as? String else { fputs("Draft serialization failed\n", stderr); exit(1) }
+                do {
+                    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+                    try Data(state.utf8).write(to: file, options: .atomic)
+                    let restored = try String(contentsOf: file, encoding: .utf8)
+                    try FileManager.default.removeItem(at: file)
+                    self.draftProbe = DraftReloadProbe(state: restored) {
+                        self.draftProbe = nil
+                        self.verifyNativeControls()
+                    }
+                } catch { fputs("\(error)\n", stderr); exit(1) }
+            }
+            return
+        }
         for size in [NSSize(width: 960, height: 760), NSSize(width: 1400, height: 900)] {
             window.setContentSize(size)
             for scale in [1.0, 1.25, 2.0] {

@@ -394,7 +394,7 @@ async function testApplication() {
     for(const [width,height,language] of [[960,760,'ru'],[1400,900,'en']]){
       await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
-      for(const view of ['home','planner','loading','fuel','fleet','weather']){
+      for(const view of ['home','empty','planner','loading','fuel','fleet','prompt','weather']){
         await page.evaluate(view=>captureFlightUpdateView(view),view);await page.waitForTimeout(500);
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/flight-updates-'+view+'-'+width+'.png')});
       }
@@ -406,7 +406,7 @@ async function testApplication() {
       const ids=['UUEE','ULLI','KJFK','EGLL'];
       const products=await Promise.all(['metar','taf'].map(product=>window.flightDeckWeather.request(product,ids)));
       if(!products.every(Array.isArray)||!products[0].some(r=>r.rawOb)||!products[1].some(r=>r.rawTAF))throw Error('Live AWC reports unavailable');
-      return products.map(rows=>rows.map(r=>({icao:r.icaoId,raw:!!(r.rawOb||r.rawTAF)})));
+      return products.map((rows,index)=>rows.map(r=>{const identity=weatherIdentity(r,index?'taf':'metar');if(!ids.includes(identity.id)||!identity.valid)throw Error('Invalid live weather identity/time');if(!index){const w=decodeAviationWeather(r);if(w.temp!==null&&!Number.isFinite(w.temp)||w.qnh!==null&&!Number.isFinite(w.qnh))throw Error('Invalid decoded weather');}return {icao:r.icaoId,raw:!!(r.rawOb||r.rawTAF),verified:true};}));
     });console.log('PASS: live METAR/TAF API',live);
     require('node:child_process').execFileSync(process.execPath,[resolve(__dirname,'visual-preview.cjs')],{stdio:'inherit'});
     const nativeWindow = await app.browserWindow(page);
@@ -437,10 +437,23 @@ async function testApplication() {
     await waitFor(() => nativeWindow.evaluate(window => window.isMinimized()));
     await nativeWindow.evaluate(window => { window.restore(); window.focus(); });
     assert.deepEqual(errors, []);
+    await page.evaluate(()=>{
+      queueCloudSync=()=>{};cloudSession={user:{id:'draft-disk-test'},expiresAt:Date.now()+3600000};journalOwner='draft-disk-test';data={airports:[{icao:'UUEE',timezone:'Europe/Moscow'},{icao:'ULLI',timezone:'Europe/Moscow'}],flights:[]};tail=fleet[0].tail;
+      editFlight(null,false,{dep:'UUEE',arr:'ULLI',date:'2027-01-01',std:'10:00',sta:'11:00'});const form=byId('editForm');form.restorePlanningStep(2);form.elements.pax.value='7';form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);
+    });
     const closed = app.waitForEvent('close', { timeout: 10000 });
     await nativeWindow.evaluate(window=>window.close());
     await closed;
-    app = undefined;
+    app = await electron.launch({cwd:windows,executablePath:process.env.FLIGHTDECK_TEST_EXE||requireWindows('electron'),args:[...(process.env.FLIGHTDECK_TEST_EXE?[]:['.']),'--user-data-dir='+profile],timeout:30000});
+    const restarted=await app.firstWindow();await restarted.waitForLoadState('domcontentloaded');await restarted.waitForFunction(()=>typeof requestNewFlight==='function');
+    assert.equal(await restarted.evaluate(()=>data.flightDraft?.owner),'draft-disk-test');
+    await restarted.evaluate(()=>{cloudSession={user:{id:'draft-disk-test'},expiresAt:Date.now()+3600000};journalOwner='draft-disk-test';queueCloudSync=()=>{};requestNewFlight();});
+    await restarted.locator('#resumeFlightDraft').click();
+    assert.equal(await restarted.locator('#editForm').getAttribute('data-planning-step'),'2');
+    assert.equal(await restarted.locator('#editForm [name=pax]').inputValue(),'7');
+    assert.equal(await restarted.locator('#editForm [name=baggageKg]').inputValue(),'140');
+    assert.equal(await restarted.locator('#editForm [name=cargoKg]').inputValue(),'14');
+    console.log('PASS: Windows application restart preserves draft, owner, prompt, values and last step');
     console.log('PASS: Windows startup, settings, profile, flight planning, journal, release notes, and native window actions');
   } finally {
     await Promise.race([app?.close(),new Promise(resolve=>setTimeout(resolve,10000))]);
