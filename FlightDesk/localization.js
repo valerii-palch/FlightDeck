@@ -1,4 +1,14 @@
 const english = {
+ "Случайная загрузка": "Random load",
+ "Основная информация": "Basic information",
+ "Вместимость и загрузка": "Capacity and payload",
+ "Весовые ограничения": "Weight limits",
+ "Лётные характеристики": "Flight performance",
+ "Планирование топлива": "Fuel planning",
+ "Навигация и оборудование": "Navigation and equipment",
+ "Модель": "Model",
+ "Регистрация": "Registration",
+
  "Общая грузовая загрузка": "Total cargo load",
  "Полезная нагрузка": "Payload",
  "Превышено ограничение": "Weight limit exceeded",

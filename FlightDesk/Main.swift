@@ -301,7 +301,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         var components = URLComponents(string: "https://aviationweather.gov/api/\(path)/\(product)")!
         components.queryItems = [URLQueryItem(name: "ids", value: ids.joined(separator: ",")), URLQueryItem(name: "format", value: "json")]
         var request = URLRequest(url: components.url!, timeoutInterval: 20)
-        request.setValue("FlightDeck/0.6.0 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FlightDeck/0.6.1 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 if let response = response as? HTTPURLResponse, response.statusCode == 404, path == "data" {
@@ -703,18 +703,23 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 case .failure(let error): fputs("\(error)\n", stderr); self.captureTestSnapshot("mac-flight-updates-failure") { exit(1) }
                 case .success(let value):
                     print(value)
-                    self.webView.evaluateJavaScript("captureFlightUpdateView('home')") { _, _ in
-                        self.captureTestSnapshot("mac-flight-updates-home-\(index)") {
-                            self.webView.evaluateJavaScript("captureFlightUpdateView('planner')") { _, _ in
-                                self.captureTestSnapshot("mac-flight-updates-planner-\(index)") {
-                                    self.webView.evaluateJavaScript("restoreFlightUpdateFixture()") { _, _ in self.verifyFlightUpdates(index + 1) }
-                                }
-                            }
-                        }
-                    }
+                    self.captureFlightUpdateViews(index)
+
                 }
             }
         } catch { fputs("\(error)\n", stderr); exit(1) }
+    }
+
+    private func captureFlightUpdateViews(_ sizeIndex: Int, _ viewIndex: Int = 0) {
+        let views = ["home", "planner", "loading", "fuel", "fleet"]
+        guard viewIndex < views.count else {
+            webView.evaluateJavaScript("restoreFlightUpdateFixture()") { _, _ in self.verifyFlightUpdates(sizeIndex + 1) }
+            return
+        }
+        webView.callAsyncJavaScript("captureFlightUpdateView(view); await new Promise(resolve => setTimeout(resolve, 450)); return true;", arguments: ["view": views[viewIndex]], in: nil, in: .page) { result in
+            if case .failure(let error) = result { fputs("\(error)\n", stderr); exit(1) }
+            self.captureTestSnapshot("mac-flight-updates-\(views[viewIndex])-\(sizeIndex)") { self.captureFlightUpdateViews(sizeIndex, viewIndex + 1) }
+        }
     }
 
     private func verifyLayout(_ index: Int = 0) {

@@ -35,11 +35,34 @@ function weightSummary(aircraft,values){
  return '<div class="panel weight-summary">'+entries.map(([key,value])=>'<div class="strip row"><span>'+tr(key)+'</span><strong>'+(value===null?'—':Math.round(value).toLocaleString(appLanguage())+' '+tr('кг'))+'</strong></div>').join('')+
  result.warnings.map(w=>'<p class="late" role="alert">'+tr('Превышено ограничение')+' '+esc(w.key)+': '+w.value.toLocaleString(appLanguage())+' / '+w.limit.toLocaleString(appLanguage())+'</p>').join('')+'</div>';
 }
+function fuelEditorValues(form){
+ return Object.fromEntries(['takeoffFuelKg','landingFuelKg'].map(key=>[key,form.elements[key].value.trim()===''?null:Number(form.elements[key].value)]));
+}
+function fuelEditorFields(a,f){
+ return ['takeoffFuelKg','landingFuelKg'].map((key,index)=>'<label>'+tr(index?'Топливо при посадке, кг':'Топливо при взлёте, кг')+
+  '<input name="'+key+'" type="number" min="0" max="'+a.maxFuelKg+'" step="1" value="'+esc(f[key]??'')+'"></label>').join('')+
+  '<small class="full muted">'+tr('Максимум топлива, кг')+': '+a.maxFuelKg.toLocaleString(appLanguage())+'</small><div class="full" id="fuelWeights"></div>';
+}
+function aircraftSpecificationGroups(a){
+ return [
+  ['Основная информация',[
+   ['Модель',a.type],['Регистрация',a.tail],['ICAO',a.icao],['Mode-S',a.modeS],['Двигатели',a.engines],['Конфигурация',a.configuration,true]]],
+  ['Вместимость и загрузка',[
+   ['Всего мест',a.capacity],['Эконом',a.seats[0]],['Комфорт',a.seats[1]],['Бизнес',a.seats[2]],['Вес пассажира, кг',a.passengerKg],['Максимум груза, кг',a.maxCargoKg]]],
+  ['Весовые ограничения',[
+   ['Вес пустого ВС, кг',a.emptyKg],['MZFW, kg',a.mzfwKg],['MTOW, kg',a.mtowKg],['MLW, kg',a.mlwKg]]],
+  ['Лётные характеристики',[
+   ['Performance Code',a.performanceCode],['Weight Category',a.weightCategory],['Ceiling, ft',a.ceilingFeet],['Takeoff Thrust, lbf',a.takeoffThrustLbf],['Minimum Runway, ft',a.minimumRunwayFeet]]],
+  ['Планирование топлива',[
+   ['Максимум топлива, кг',a.maxFuelKg],['Cost Index',a.costIndex],['ETOPS Certification',a.etopsMinutes==='Auto'?'Auto':a.etopsMinutes+' min'],
+   ['Reserve Fuel',a.reserveMinutes+' min'],['Contingency Fuel',a.contingencyPercent+'% / '+a.contingencyMinutes+' min'],['ETOPS Threshold',a.etopsThresholdMinutes+' min'],['Plan Units',a.planUnits],['Weight Units',a.weightUnits]]],
+  ['Навигация и оборудование',[
+   ['Flight Rules',a.flightRules],['Transponder',a.transponder],['ICAO Equipment',a.equipment,true],['PBN',a.pbn,true]]]
+ ];
+}
 function aircraftSpecificationRows(a){
- const entries=[['ICAO',a.icao],['Двигатели',a.engines],['Mode-S',a.modeS],['Конфигурация',a.configuration],['Вес пассажира, кг',a.passengerKg],
- ['Вес пустого ВС, кг',a.emptyKg],['MZFW, kg',a.mzfwKg],['MTOW, kg',a.mtowKg],['MLW, kg',a.mlwKg],['Максимум топлива, кг',a.maxFuelKg],['Максимум груза, кг',a.maxCargoKg],
- ['Performance Code',a.performanceCode],['Weight Category',a.weightCategory],['Ceiling, ft',a.ceilingFeet],['Cost Index',a.costIndex],['Takeoff Thrust, lbf',a.takeoffThrustLbf],
- ['ETOPS Certification',a.etopsMinutes==='Auto'?'Auto':a.etopsMinutes+' min'],['Reserve Fuel',a.reserveMinutes+' min'],['ICAO Equipment',a.equipment],['Transponder',a.transponder],['PBN',a.pbn],
- ['Contingency Fuel',a.contingencyPercent+'% / '+a.contingencyMinutes+' min'],['ETOPS Threshold',a.etopsThresholdMinutes+' min'],['Minimum Runway, ft',a.minimumRunwayFeet],['Flight Rules',a.flightRules],['Plan Units',a.planUnits],['Weight Units',a.weightUnits]];
- return '<section class="panel facts aircraft-specs"><h2>'+tr('Характеристики')+'</h2>'+entries.map(([key,value])=>'<div class="strip row"><span>'+tr(key)+'</span><strong>'+esc(value)+'</strong></div>').join('')+'</section>';
+ return '<div class="aircraft-specs-grid facts">'+aircraftSpecificationGroups(a).map(([title,entries])=>
+  '<section class="panel aircraft-spec-group"><h2>'+tr(title)+'</h2><dl class="aircraft-spec-tiles">'+entries.map(([key,value,wide])=>
+   '<div class="aircraft-spec-tile'+(wide?' spec-wide':'')+'"><dt>'+tr(key)+'</dt><dd>'+
+   esc(typeof value==='number'?value.toLocaleString(appLanguage()):value)+'</dd></div>').join('')+'</dl></section>').join('')+'</div>';
 }

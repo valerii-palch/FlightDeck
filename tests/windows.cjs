@@ -173,8 +173,10 @@ async function testApplication() {
     assert.equal(await activeStep(), 'planner-review');
     await tabs.nth(1).click();
     assert.equal(await activeStep(), 'planner-loading');
-    assert.equal(await page.locator('#editForm [name=baggageKg]').inputValue(), '735');
-    assert.equal(await page.locator('#editForm [name=cargoKg]').inputValue(), '215');
+    assert.notEqual(await page.locator('#editForm [name=baggageKg]').inputValue(), '735');
+    await page.locator('#editForm [name=pax]').fill('42');
+    await page.locator('#editForm [name=baggageKg]').fill('735');
+    await page.locator('#editForm [name=cargoKg]').fill('215');
     await page.locator('#plannerNext').click();
     await page.locator('#plannerSave').click();
     if(await page.locator('#confirmReturnFlight').count())await page.locator('#dialog [data-action=close]').click();
@@ -391,7 +393,7 @@ async function testApplication() {
     for(const [width,height,language] of [[960,760,'ru'],[1400,900,'en']]){
       await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
-      for(const view of ['home','planner','weather']){
+      for(const view of ['home','planner','loading','fuel','fleet','weather']){
         await page.evaluate(view=>captureFlightUpdateView(view),view);await page.waitForTimeout(500);
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/flight-updates-'+view+'-'+width+'.png')});
       }

@@ -4,7 +4,7 @@ const {join,resolve}=require('node:path');
 const {tmpdir}=require('node:os');
 const {execFileSync}=require('node:child_process');
 const folder=resolve(__dirname,'ui-artifacts'),scratch=mkdtempSync(join(tmpdir(),'flightdeck-visual-'));
-for(const name of readdirSync(folder).filter(n=>/^flight-updates-(home|planner|weather)-(960|1400)\.png$/.test(n))){
+for(const name of readdirSync(folder).filter(n=>/^flight-updates-(home|planner|loading|fuel|fleet|weather)-(960|1400)\.png$/.test(n))){
  const source=join(folder,name),output=join(scratch,name+'.jpg');
  if(process.platform==='win32'){
   const script=join(scratch,'preview.ps1');

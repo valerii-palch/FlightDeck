@@ -688,19 +688,18 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   field('flightCode','Код рейса (ICAO)','text',true,'data-code="airline" pattern="[A-Z]{3}" maxlength="3" placeholder="AFL" autocomplete="off" spellcheck="false"')+
   field('airline','Авиакомпания','text',false,'maxlength="100" autocomplete="off"')+
   field('number','Номер рейса','text',true,'data-code="flight-id" pattern="[A-Z0-9]+" maxlength="21" placeholder="1201 / 002S" spellcheck="false"')+
-  select('tail','Борт',aircraftOptions))+'</div>'+
+  select('tail','Борт',aircraftOptions))+'</div><div id="plannerWeather" class="planner-weather"></div>'+
  section('Маршрут',
   field('dep','Аэропорт вылета (ICAO)','text',true,icao.replace('[A-Za-z]{3,4}','[A-Z]{4}').replace('ICAO / IATA','UUEE'))+
   field('arr','Аэропорт прилета (ICAO)','text',true,icao.replace('[A-Za-z]{3,4}','[A-Z]{4}').replace('ICAO / IATA','ULLI'))+
-  plannerTime('localDeparture','Время вылета (Local)')+plannerTime('localArrival','Время прилета (Local)')+
+  plannerDate('date','Дата вылета UTC',f.date)+plannerDate('staDate','Дата прилета UTC',f.staDate||f.date)+
   plannerTime('std','Время вылета UTC',true)+plannerTime('sta','Время прилета UTC',true)+
-  plannerDate('date','Дата вылета UTC',f.date)+plannerDate('staDate','Дата прилета UTC',f.staDate||f.date)+airportEmpty,'planner-route-fields')+
+  plannerTime('localDeparture','Время вылета (Local)')+plannerTime('localArrival','Время прилета (Local)')+airportEmpty,'planner-route-fields')+
   `<section class="planner-flight-info" aria-label="${tr('Информация о перелете')}">
    <div><span>${tr('Время в полете (расчетное)')}</span><strong id="scheduledDuration">—</strong></div>
    <div><span>${tr('Время в полете (фактическое)')}</span><strong id="durationEstimate">—</strong><small id="durationSource"></small></div>
-   <div>${select('status','Статус рейса',statusOptions)}${select('type','Тип рейса',flightTypes.map(t=>option(t,tr(t),flightType(f))).join(''))}</div>
-  </section>`}
- <div id="plannerWeather" class="planner-weather"></div>
+
+  </section><div class="planner-route-options"><section class="panel">${select('type','Тип рейса',flightTypes.map(t=>option(t,tr(t),flightType(f))).join(''))}</section><section class="panel">${select('status','Статус рейса',statusOptions)}</section></div>`}
  </div>
  ${!existing?`<div id="planner-actual" data-flight-step class="planner-section" hidden>
  ${actualPair('atd','Фактический вылет')+actualPair('ata','Фактический прилёт')+stages.map(([key,label])=>actualPair('stage_'+key,label)).join('')}
@@ -709,12 +708,12 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   <section id="plannerSeatMap" class="panel planner-seat-map"></section>
   <div class="planner-load-content">
   ${plannerClock}
+ <button type="button" id="plannerGenerate">${tr('Случайная загрузка')}</button>
  <section class="panel planner-load"><h3>${tr('Загрузка самолета')}</h3><strong id="plannerLoad"></strong>
  <div class="planner-load-track" id="plannerLoadTrack" role="progressbar" aria-label="${tr('Загрузка самолета')}" aria-valuemin="0" aria-valuemax="100"><span></span></div>
  <div class="planner-load-values"><div><small>${tr('Загрузка багажа')}</small><strong id="plannerBaggage"></strong></div>
  <div><small>${tr('Коммерческий груз')}</small><strong id="plannerCargo"></strong></div></div></section>
- <button type="button" id="plannerGenerate">${tr('Сгенерировать загрузку')}</button>
- ${section('Пассажиры и груз',loadFields+field('takeoffFuelKg','Топливо при взлёте, кг','number',false,'min="0" step="1"')+field('landingFuelKg','Топливо при посадке, кг','number',false,'min="0" step="1"'))}<div id="plannerWeights"></div></div></div></div>
+ ${section('Пассажиры и груз',loadFields)}<div id="plannerWeights"></div></div></div></div>
  <div id="planner-review" data-flight-step class="planner-section" hidden>
  <div id="plannerSummary" class="planner-review">
   <section class="panel planner-review-route" aria-label="${tr('Маршрут')}">
@@ -833,7 +832,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
    form.elements[key].setCustomValidity(tr("Выбери ICAO из каталога аэропортов."));
    form.reportValidity(); return;
   }
-  for (const key of ['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg']) values[key]=values[key]===''||values[key]===undefined?null:Number(values[key]);
+  for (const key of ['pax','baggageKg','cargoKg']) values[key]=values[key]===''||values[key]===undefined?null:Number(values[key]);
   if(values.status==='Выполнен'){
    if(!values.atd||!values.ata){form.elements.atd.setCustomValidity(tr('Укажи фактическое время вылета и прилёта.'));form.reportValidity();return;}
    values.stages={...f.stages};
@@ -881,12 +880,23 @@ function editStage(key) {
  `<form id="stageForm" class="editor two facts"><label>${tr("Дата UTC")}${dateField('date',initial.slice(0,10),true)}</label>`+
  `<label>${tr("Фактическое время UTC")}${timeField('time',initial.slice(11,16),true)}</label>`+
  `<label>${tr('Местная дата')}${dateField('localDate','',false)}</label><label>${tr('Местное время')}${timeField('localTime','',false,true)}</label>`+
+ (key==='fuel'?fuelEditorFields(aircraftFor(f.tail),f):'')+
  `<div class="full controls"><button class="primary">${tr("Сохранить")}</button><button type="button" id="stageNow">${tr("Подставить текущее время")}</button>`+
  (saved?`<button type="button" id="clearStage">${tr("Снять отметку")}</button>`:'')+'</div></form>');
  const form=byId('stageForm');
  const syncLocal=bindStageLocalTimes(form,f.dep);
- const commit=value=>{recordFlightStage(f,key,value);save();byId('dialog').close();render();};
- form.onsubmit=e=>{e.preventDefault();const values=flightFormValues(form);if(values)commit(values.date+'T'+values.time+':00Z');};
+ const commit=(value,fuel)=>{if(fuel)Object.assign(f,fuel);recordFlightStage(f,key,value);save();byId('dialog').close();render();};
+ const refreshFuel=()=>{if(key==='fuel')byId('fuelWeights').innerHTML=weightSummary(aircraftFor(f.tail),{...f,...fuelEditorValues(form)});};
+ if(key==='fuel'){form.addEventListener('input',event=>{form.elements.takeoffFuelKg.setCustomValidity('');form.elements.landingFuelKg.setCustomValidity('');refreshFuel();});refreshFuel();}
+ form.onsubmit=e=>{
+  e.preventDefault();const values=flightFormValues(form);if(!values||!form.reportValidity())return;
+  const fuel=key==='fuel'?fuelEditorValues(form):null;
+  if(fuel){
+   const warning=aircraftWeights(aircraftFor(f.tail),{...f,...fuel}).warnings.find(w=>['FUEL','MTOW','MLW'].includes(w.key));
+   if(warning){form.elements[warning.key==='MLW'?'landingFuelKg':'takeoffFuelKg'].setCustomValidity(tr('Превышено ограничение')+' '+warning.key);form.reportValidity();return;}
+  }
+  commit(values.date+'T'+values.time+':00Z',fuel);
+ };
  byId('stageNow').onclick=()=>{
   const now=new Date().toISOString();
   form.elements.date.setCustomValidity('');form.elements.time.setCustomValidity('');form.elements.date.value=displayDate(now.slice(0,10));form.elements.time.value=now.slice(11,16);syncLocal();

@@ -1940,3 +1940,32 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 @media(max-width:1100px) {
  .dashboard-grid > .dashboard-latest { grid-row:auto; grid-column:1/-1; }
 }
+
+/* 0.6.1: balanced route columns, weight rows and grouped aircraft specifications. */
+.flight-editor[data-planning] .planner-route-step { grid-template-rows:none; align-content:start; }
+.planner-weather:empty { display:none; }
+.flight-editor[data-planning] .planner-route-fields .flight-editor-fields { align-content:start; row-gap:10px; }
+.planner-flight-info { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.planner-route-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.planner-route-options > .panel { margin:0; padding:14px; }
+.planner-route-options label { display:grid; gap:7px; margin:0; }
+.planner-load-content { grid-template-rows:auto auto auto auto auto; align-content:start; }
+#plannerGenerate { justify-self:stretch; min-height:38px; }
+.panel > .strip.row { min-height:48px; box-sizing:border-box; gap:16px; padding:12px 0; align-items:center; }
+.panel > .strip.row > :last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.panel.weight-summary { padding:8px 20px; }
+.weight-summary > .strip.row { display:grid; grid-template-columns:minmax(0,1fr) max-content; min-height:52px; }
+.weight-summary > .strip.row:last-of-type { border-bottom:0; }
+.weight-summary > .strip.row strong { white-space:nowrap; }
+.weight-summary > [role="alert"] { padding-block:8px; overflow-wrap:anywhere; }
+.aircraft-specs-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.aircraft-specs-grid > .panel { margin:0; padding:20px; background:var(--glass-fill); border-color:var(--glass-border); backdrop-filter:blur(20px); }
+.aircraft-spec-group h2 { margin:0 0 14px; font-size:18px; }
+.aircraft-spec-tiles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0; }
+.aircraft-spec-tile { min-width:0; padding:12px 14px; border:1px solid var(--glass-border); border-radius:var(--control-radius); background:var(--control-glass); }
+.aircraft-spec-tile dt { color:var(--muted); font-size:12px; line-height:1.4; }
+.aircraft-spec-tile dd { margin:5px 0 0; font-size:16px; font-weight:650; line-height:1.35; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.aircraft-spec-tile.spec-wide { grid-column:1/-1; }
+#stageForm #fuelWeights { margin:4px 0; }
+@media(max-width:1100px) { .aircraft-specs-grid { grid-template-columns:1fr; } }
+@media(max-width:650px) { .panel.weight-summary { padding-inline:14px; }.weight-summary > .strip.row { gap:10px; }.aircraft-specs-grid > .panel { padding:16px; } }

@@ -392,7 +392,7 @@ function bindPlanningSteps(form){
    }
    occupiedSeats=occupied;
   }
-  byId('plannerWeights').innerHTML=weightSummary(aircraft,Object.fromEntries(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg'].map(k=>[k,fields[k].value])));
+  byId('plannerWeights').innerHTML=weightSummary(aircraft,Object.fromEntries(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg'].map(k=>[k,fields[k]?.value??null])));
   byId('plannerBaggage').textContent=(fields.baggageKg.value||'—')+' '+tr('кг');
   byId('plannerCargo').textContent=(fields.cargoKg.value||'—')+' '+tr('кг');
   if(step===steps.length-1){
@@ -408,7 +408,8 @@ function bindPlanningSteps(form){
   }
   updateClocks();
  };
- function openStep(index,animate=true){
+ function openStep(index,animate=true,generate=true){
+  const entered=index!==step;
   const direction=Math.sign(index-step);
   stepMotion?.cancel();
   step=index;form.dataset.planningStep=String(index);
@@ -419,6 +420,7 @@ function bindPlanningSteps(form){
   byId('plannerSave').hidden=step!==steps.length-1;
   byId('plannerClear').hidden=step!==0;
   body.scrollTop=0;
+  if(generate&&entered&&steps[step].id==='planner-loading')regenerateLoad();
   update();
   if(animate&&direction&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    const distance=(isWindowsDesktop?24:72)*direction;
@@ -433,7 +435,7 @@ function bindPlanningSteps(form){
    if(i===actualIndex&&fields.status.value!=='Выполнен')continue;
    const invalid=[...steps[i].querySelectorAll('input,select')].find(field=>field.willValidate&&!field.validity.valid);
    if(invalid){
-    if(i!==step)openStep(i,false);
+    if(i!==step)openStep(i,false,false);
     invalid.reportValidity();
     return false;
    }
@@ -468,11 +470,11 @@ function bindPlanningSteps(form){
  form.addEventListener('invalid',event=>{
   const current=event.target.closest('[data-flight-step]');
   if(current?.hidden){
-   openStep(steps.indexOf(current),false);
+   openStep(steps.indexOf(current),false,false);
    event.target.focus();
   }
  },true);
- byId('plannerGenerate').onclick=()=>{
+ function regenerateLoad(){
   const route=itinerary(),local=localAirportTime(route.arr,route.times.scheduledArrival);
   const a=aircraftFor(fields.tail.value),pax=suggestedPassengers(capacity(a),local);
   if(pax===null){notice(tr('Для генерации укажи местное время прибытия и часовой пояс аэропорта.'));return;}
@@ -481,7 +483,8 @@ function bindPlanningSteps(form){
   const payload=generatedAircraftLoad(a,pax);
   fields.baggageKg.value=payload.baggageKg;fields.cargoKg.value=payload.cargoKg;
   update();form.dispatchEvent(new Event('change',{bubbles:true}));
- };
+ }
+ byId('plannerGenerate').onclick=regenerateLoad;
  byId('plannerClear').onclick=()=>{
   form.clearingRoute=true;
   for(const field of steps[0].querySelectorAll('input,select')){
@@ -504,7 +507,7 @@ function bindPlanningSteps(form){
  },true);
  const timer=setInterval(()=>{if(!form.isConnected)clearInterval(timer);else updateClocks();},1000);
  byId('dialog').addEventListener('close',()=>clearInterval(timer),{once:true});
- form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;syncActualStep();const target=Math.max(0,Math.min(steps.length-1,Number(index)||0));openStep(target===actualIndex&&fields.status.value!=='Выполнен'?target+1:target,false);form.syncCompletedTimes?.();};
+ form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;syncActualStep();const target=Math.max(0,Math.min(steps.length-1,Number(index)||0));openStep(target===actualIndex&&fields.status.value!=='Выполнен'?target+1:target,false,false);form.syncCompletedTimes?.();};
  openStep(0);
 }
 
