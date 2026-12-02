@@ -117,7 +117,7 @@ function cloudDiffValue(value,path=''){
  if(path.startsWith('stages.')&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value))return displayDate(value.slice(0,10))+' '+value.slice(11,-1)+' UTC';
  return String(value);
 }
-const cloudFieldLabels={status:'Статус',date:'Дата',std:'Вылет по плану UTC',sta:'Прилет по плану UTC',staDate:'Дата прилета UTC',
+const cloudFieldLabels={takeoffFuelKg:'Топливо при взлёте, кг',landingFuelKg:'Топливо при посадке, кг',status:'Статус',date:'Дата',std:'Вылет по плану UTC',sta:'Прилет по плану UTC',staDate:'Дата прилета UTC',
  atd:'Вылет фактически UTC',ata:'Посадка фактически UTC',atdDate:'Дата фактического вылета UTC',ataDate:'Дата фактического прилета UTC',actualMinutes:'Фактическое время полета, мин',
  dep:'Вылет',arr:'Прилет',tail:'Борт',number:'Номер рейса',note:'Примечание',pax:'Пассажиры',baggageKg:'Загрузка багажа, кг',cargoKg:'Коммерческий груз, кг',
  hubLevel:'Статус хаба',name:'Название аэропорта',nameRu:'Название на русском',nameEn:'Название на английском',cityRu:'Город на русском',cityEn:'Город на английском',timezone:'Часовой пояс IANA',
