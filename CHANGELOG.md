@@ -1,5 +1,51 @@
 # История выпусков
 
+## v0.6.0
+
+### Что изменилось с 0.5.0
+
+- Добавлена авиационная погода с прогнозом и исходными сводками.
+- Последняя доступная погода сохраняется для просмотра без интернета.
+- Обновлены главная, карточка рейса, флот и значки достижений.
+- Изменённое плановое время зачёркивается. Переход суток выделен отдельно.
+- Фактическое время рейса и этапов можно вводить в UTC и местном времени.
+- Запись времени этапа и смена статуса выполняются отдельно.
+- Ошибочное завершение рейса можно отменить.
+- Добавлены автоматическая загрузка, характеристики самолётов и расчёт веса.
+- Маршрут можно очистить, сохранив данные других этапов.
+- После сохранения можно сразу добавить обратный рейс.
+- Черновик сохраняется при добавлении недостающего аэропорта.
+- Перед заменой локального или облачного журнала видны различия и запрос подтверждения.
+- Карты стали тёмными. Хабы можно отметить и синхронизировать между компьютерами.
+- Журнал и аэропорты можно очищать отдельно с сохранением профиля.
+- Названия удалённых аэропортов видны в старых рейсах.
+- Улучшены заставка, обучение и управление с клавиатуры.
+- Достижения можно прокручивать по горизонтали.
+- Исправлена работа системных кнопок окна и возврат из полноэкранного режима.
+
+### English
+
+#### What changed since 0.5.0
+
+- Added aviation weather with forecasts and original reports.
+- The last available weather is saved for offline viewing.
+- Updated Home, the flight card, the fleet, and achievement icons.
+- Changed scheduled times are crossed out. Date changes are marked separately.
+- Actual flight times and preparation times can be entered in UTC or local time.
+- Logging a preparation time and changing the flight status are separate actions.
+- An accidental completion can be undone.
+- Added automatic loads, aircraft specifications, and weight estimates.
+- The route can be cleared while keeping the other steps.
+- A return flight can be added after saving.
+- Flight drafts are kept while adding a missing airport.
+- Changes are shown for confirmation before replacing a local or cloud logbook.
+- Maps are darker. Hub designations sync between computers.
+- Flights and airports can be cleared separately while preserving the profile.
+- Names of deleted airports remain visible in past flights.
+- Improved startup, the tutorial, and keyboard navigation.
+- Achievements scroll horizontally.
+- Fixed the window controls and restoration after full screen.
+
 ## v0.5.0
 
 - Обновлены главный экран и карточка рейса.
