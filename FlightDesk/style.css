@@ -1930,3 +1930,6 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 @media(max-width:700px) { .flight-weather-grid,.planner-weather { grid-template-columns:1fr; }.weather-parameters { grid-template-columns:1fr; } }
 
 .flight-editor[data-planning] .flight-editor-footer > .controls:first-child { margin-right:auto; }
+
+.dashboard-flight-details { grid-auto-rows:1fr; }
+.aviation-weather { background:var(--glass-fill); border-color:var(--glass-border); backdrop-filter:blur(16px); }

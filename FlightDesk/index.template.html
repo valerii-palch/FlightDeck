@@ -185,7 +185,7 @@ const toolbarIcon=kind=>{
 const option = (value, label, current) => '<option value="'+esc(value)+'"'+(value === current?' selected':'')+'>'+esc(label)+'</option>';
 const codeLabel = code => '<span class="code">'+esc(code)+(airportIata(code)?' <small>/ '+esc(airportIata(code))+'</small>':'')+'</span>';
 const duration = minutes => Number.isFinite(minutes) ? Math.floor(minutes/60)+` ${tr("ч")} `+minutes%60+` ${tr("мин")}` : '—';
-const clockOn = (date,time) => Date.parse(date+'T'+time+':00Z');
+const clockOn = (date,time) => /^\d{4}-\d{2}-\d{2}$/.test(date||'')&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time||'')?Date.parse(date+'T'+time+':00Z'):NaN;
 const minute = 60000;
 const formatTime = (time,date) => {
  const value = new Date(time).toISOString();

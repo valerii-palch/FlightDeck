@@ -17,6 +17,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var windowedContentSize = NSSize(width: 1400, height: 900)
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
+    private var nativeControlsTest = false
+    private var nativeControlsFrame = NSRect.zero
     private var webView: WKWebView!
     private var googleOAuth: GoogleOAuth?
     private let appUpdater = AppUpdater()
@@ -338,6 +340,11 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     func windowDidExitFullScreen(_ notification: Notification) {
         lockWindowedSize()
         alignNativeToolbar()
+        if nativeControlsTest { finishNativeControlsTest() }
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        if nativeControlsTest { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.window.toggleFullScreen(nil) } }
     }
 
     func windowDidResize(_ notification: Notification) {
@@ -704,7 +711,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         let themes = ["morning", "day", "evening", "night"]
         guard index < 8 else {
             if ProcessInfo.processInfo.environment["FLIGHTDECK_EXPECT_MAPS"] == "1" { verifyBuiltMaps() }
-            else { exit(0) }
+            else { verifyNativeControls() }
             return
         }
         let width = index < 4 ? 960 : 1400
@@ -736,6 +743,40 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             }
         } catch { fputs("\(error)\n", stderr); exit(1) }
     }
+    private func verifyNativeControls() {
+        for size in [NSSize(width: 960, height: 760), NSSize(width: 1400, height: 900)] {
+            window.setContentSize(size)
+            for scale in [1.0, 1.25, 2.0] {
+                webView.pageZoom = scale
+                for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                    guard let control = window.standardWindowButton(kind), let parent = control.superview,
+                          parent.bounds.contains(control.frame), control.isEnabled else {
+                        fputs("Native caption button outside its hit-test parent\n", stderr); exit(1)
+                    }
+                }
+            }
+        }
+        webView.pageZoom = 1
+        nativeControlsFrame = window.frame
+        nativeControlsTest = true
+        window.toggleFullScreen(nil)
+    }
+    private func finishNativeControlsTest() {
+        nativeControlsTest = false
+        guard abs(window.frame.width - nativeControlsFrame.width) < 2,
+              abs(window.frame.height - nativeControlsFrame.height) < 2 else {
+            fputs("Fullscreen did not restore window bounds\n", stderr); exit(1)
+        }
+        window.performMiniaturize(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            guard self.window.isMiniaturized else { fputs("Native minimize failed\n", stderr); exit(1) }
+            self.window.deminiaturize(nil)
+            print("PASS: native caption bounds at two window sizes and three UI scales, fullscreen restoration, minimize/restore and close")
+            self.window.performClose(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
+        }
+    }
+
     private func verifyBuiltMaps() {
         webView.callAsyncJavaScript("""
         if (!tilesKey) throw new Error('Missing map configuration in the built application');

@@ -26,6 +26,7 @@ function decodeAviationWeather(record={}){
  const altimeter=/\b(Q\d{4}|A\d{4})\b/.exec(raw)?.[1];
  const rawClouds=[...raw.matchAll(/\b(FEW|SCT|BKN|OVC|VV)(\d{3}|\/\/\/)(CB|TCU)?\b/g)].map(m=>({cover:m[1],base:m[2]==='///'?null:Number(m[2])*100,type:m[3]}));
  const clouds=Array.isArray(record.clouds)&&record.clouds.length?record.clouds.map(c=>({cover:String(c.cover||''),base:weatherNumber(c.base),type:c.type})):rawClouds;
+ if(!clouds.length){const code=/\b(SKC|CLR|NSC|NCD)\b/.exec(raw)?.[1];if(code)clouds.push({cover:code,base:null});}
  const ceilingLayers=clouds.filter(c=>['BKN','OVC','VV'].includes(c.cover));
  const vertVis=weatherNumber(record.vertVis);
  const clear=cavok||/\b(SKC|CLR|NSC|NCD)\b/.test(raw)||['SKC','CLR','NSC','NCD'].includes(record.cover)||clouds.some(c=>['SKC','CLR','NSC','NCD'].includes(c.cover));
@@ -40,6 +41,7 @@ function decodeAviationWeather(record={}){
   else if(metric)visibilityMeters=Number(metric[1])===9999?10000:Number(metric[1]);
   else if(sm)visibilityMeters=visibilitySM(sm[1])*1609.344;
  }
+ if(cavok||/\b9999\b/.test(raw))visibilityMeters=10000;
  const direction=record.wdir==='VRB'||wind?.[1]==='VRB'?'VRB':weatherNumber(record.wdir)??weatherNumber(wind?.[1]);
  const wx=record.wxString??[...raw.matchAll(/(?:^|\s)([+-]?(?:VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS){1,3})(?=\s|$)/g)].map(m=>m[1]).join(' ');
  return {raw,observedAt:weatherEpoch(record.obsTime??record.reportTime),temp:weatherNumber(record.temp)??signed(temperature?.[1]),
@@ -197,8 +199,9 @@ function mountWeatherPanels(){
  aviationWeather.ensure(codes);
 }
 function flightWeatherPanels(f,full=true){
- const leg=displayRouteLeg(f),t=flightTimes(leg),historical=flown(f)||f.status==='Отменен';
- return '<div class="flight-weather-grid">'+[[leg.dep,t.scheduledDeparture],[leg.arr,Number.isFinite(t.estimatedArrival)?t.estimatedArrival:t.scheduledArrival],[alternate(f),t.estimatedArrival]].filter(([code],i,all)=>code&&all.findIndex(c=>c[0]===code)===i)
+ const leg=displayRouteLeg(f),t=flightTimes(leg),root=flightTimes(f),historical=flown(f)||f.status==='Отменен';
+ const arrival=leg.arr===f.arr&&Number.isFinite(t.estimatedArrival)?t.estimatedArrival:root.scheduledArrival;
+ return '<div class="flight-weather-grid">'+[[f.dep,root.scheduledDeparture],[f.arr,arrival],[alternate(f),null]].filter(([code],i,all)=>code&&all.findIndex(c=>c[0]===code)===i)
   .map(([code,at])=>weatherPanel(code,{full,at:historical?null:at,historical})).join('')+'</div>';
 }
 function bindPlannerWeather(form){

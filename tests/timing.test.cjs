@@ -48,3 +48,11 @@ test('hubs sort by level and then ICAO without mutating the catalog',()=>{
  assert.deepEqual(Array.from(c.codes),Array.from(c.sorted));
  assert.deepEqual(Array.from(c.initial),['AAAA','ZZZZ','CCCC','BBBB']);
 });
+
+test('canonical clock rejects empty/incomplete dates and clocks consistently across engines',()=>{
+ const html=readFileSync(join(__dirname,'../FlightDesk/index.template.html'),'utf8');
+ const definition=html.match(/^const clockOn = .*$/m)[0];
+ const parse=vm.runInNewContext(definition+';clockOn');
+ for(const [date,time] of [['',''],['','00:00'],['2026-12-02',''],['2026-12-02','24:00'],['2026-12-02','12:99']])assert.ok(Number.isNaN(parse(date,time)));
+ assert.equal(parse('2026-12-31','23:59'),Date.parse('2026-12-31T23:59:00Z'));
+});
