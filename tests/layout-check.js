@@ -26,7 +26,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
    check(near(rects[0].top,rects[1].top),'shared row '+selector);
   }
   for(const el of document.querySelectorAll('del .clock-value'))check(getComputedStyle(el).textDecorationLine.includes('line-through'),'planned time strike');
-  for(const stamp of document.querySelectorAll('main .clock-stamp')) {
+  for(const stamp of document.querySelectorAll('#main .clock-stamp')) {
    const badge=stamp.querySelector('.day-offset'),value=stamp.querySelector('.clock-value');
    if(!badge)continue;
    const b=badge.getBoundingClientRect(),v=value.getBoundingClientRect();
@@ -39,6 +39,8 @@ async function verifyFlightLayout(theme, captureIndex=2) {
   data.flights=[{...base,...extra}];tail=base.tail;selected=base.id;explicitAircraft=true;
   for(const section of ['home','center','journal']) {
    page=section;render();
+   byId('main').getAnimations().forEach(animation=>animation.cancel());
+   byId('main').classList.remove('page-enter');
    await new Promise(resolve=>setTimeout(resolve,30));
    if(section!=='journal'&&document.querySelector('.flight-route-summary'))verify();
    else for(const value of document.querySelectorAll('.board-time del .clock-value'))check(getComputedStyle(value).textDecorationLine.includes('line-through'),'journal strike');
