@@ -124,7 +124,7 @@ async function verifyFlightUpdates(language='ru'){
  const weightsPanel=document.querySelector('#main .weight-summary'),weightRows=[...weightsPanel.querySelectorAll('.strip')];
  check(parseFloat(getComputedStyle(weightsPanel).paddingLeft)>=14,'weight text has inset padding');
  check(weightRows.every(e=>Math.abs(e.getBoundingClientRect().height-weightRows[0].getBoundingClientRect().height)<1),'weight row heights match');
- data.airports[0].hubLevel=1;data.airports[1].hubLevel=2;data.airports.push({icao:'UNKL',iata:'KJA',hubLevel:2,cityRu:'Красноярск'});
+ data.airports[0].hubLevel=1;data.airports[1].hubLevel=2;data.airports.push({icao:'UNKL',iata:'KJA',hubLevel:2,countryCode:'RU',cityRu:'Красноярск'});
  query='';airportFilter='all';regionFilter='all';airportCountryFilter='RU';airportListPage=0;page='airports';render();check(!document.querySelector('.airport-list [data-weather-code]'),'catalog list has no weather requests');
  const hubs=[...document.querySelectorAll('.airport-list .hub-badge')].map(e=>e.getBoundingClientRect());
  check(hubs.length===3&&hubs.every(r=>Math.abs(r.left-hubs[0].left)<1&&Math.abs(r.width-hubs[0].width)<1),'hub badges share one column and width '+JSON.stringify(hubs.map(r=>[r.left,r.width])));

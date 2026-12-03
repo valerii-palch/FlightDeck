@@ -768,7 +768,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         let width = index < 4 ? 960 : 1400
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
-        window.setContentSize(NSSize(width: width, height: index < 4 ? 760 : 900))
+        window.setContentSize(NSSize(width: width, height: index < 4 ? 700 : 900))
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/layout-check.js"), encoding: .utf8)

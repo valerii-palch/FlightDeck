@@ -221,7 +221,7 @@ async function testApplication() {
     await page.addScriptTag({content:await readFile(resolve(__dirname,'layout-check.js'),'utf8')});
     const layoutWindow=await app.browserWindow(page);
     const originalLayoutSize=await layoutWindow.evaluate(window=>window.getContentSize());
-    for(const size of [[1100,760],[1400,900]]) {
+    for(const size of [[960,700],[1400,900]]) {
       await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),size);
       for(const theme of ['morning','day','evening','night']) {
         console.log(await page.evaluate(theme=>verifyFlightLayout(theme,({morning:0,day:1,evening:2,night:6})[theme]),theme));
@@ -400,7 +400,6 @@ async function testApplication() {
       }
       await page.evaluate(()=>restoreFlightUpdateFixture());
     }
-    require('./visual-preview.cjs');
     await featureWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
     // Real API smoke test covers both native transport and returned decoded schema.
     const live=await page.evaluate(async()=>{
