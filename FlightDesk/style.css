@@ -1982,3 +1982,133 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 .weather-current-label { color:var(--muted); font-size:10px; }
 .weather-aging { color:#e4b760; font-size:10px; }
 .weather-alternative { padding-left:8px; border-left:2px solid var(--glass-border); }
+
+/* 0.6.3 — shared radii and compact desktop layouts. */
+:root { --radius-card:20px; --radius-tile:14px; --radius-control:10px; --radius-dialog:24px; --radius-pill:999px; --surface-radius:var(--radius-card); --control-radius:var(--radius-control); }
+body :is(.panel,.metric,.welcome,.fleet-card,.tour-card) { border-radius:var(--radius-card); }
+body dialog { border-radius:var(--radius-dialog); }
+body :is(input,select,textarea,.flight-select select),body button:not(.window-brand):not(.icon-button) { border-radius:var(--radius-control); }
+body :is(.aviation-weather,.route-detail,.flight-editor-section,.planner-utc,.aircraft-spec-tile,.profile-stat-tile,.planner-load-values>div,.dashboard-flight-details>div) { border-radius:var(--radius-tile); }
+body .flight-editor[data-planning] :is(button,input,select,textarea,.flight-select select) { border-radius:var(--radius-control); }
+body .flight-editor[data-planning] :is(.panel,.flight-editor-section,.planner-utc,.planner-load-values>div) { border-radius:var(--radius-tile); }
+.route-summary-endpoint > small:last-child,.dashboard-airport-name { hyphens:none; -webkit-hyphens:none; word-break:normal; overflow-wrap:normal; }
+.route-summary-endpoint:last-child .weather-line { justify-content:flex-end; }
+.route-summary-endpoint:last-child .weather-home { text-align:right; }
+.dashboard-airborne { text-align:center; font-size:17px; font-weight:650; line-height:1.35; margin-top:5px; font-variant-numeric:tabular-nums; }
+.dashboard-flight-details { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.dashboard-flight-details>div { padding:9px 10px; gap:8px; min-height:64px; }
+.dashboard-flight-details svg { width:22px; height:22px; }
+.dashboard-flight-details dt { font-size:11px; }
+.dashboard-flight-details dd { font-size:15px; margin-top:3px; }
+.dashboard-flight-details dd small { font-size:10px; margin-top:2px; }
+/* Main and supplementary cards share one viewport at supported window sizes. */
+.shell { grid-template-columns:clamp(180px,18vw,220px) minmax(0,1fr); }
+main[data-page="home"] { height:calc(100dvh - var(--window-toolbar-height)); min-height:0; max-height:calc(100dvh - var(--window-toolbar-height)); padding:12px 18px 16px; display:flex; flex-direction:column; }
+main[data-page="home"] .dashboard-heading { flex:none; min-height:30px; margin-bottom:10px; }
+main[data-page="home"] .dashboard-heading h1 { font-size:27px; }
+main[data-page="home"] .dashboard-heading p { font-size:12px; margin-top:2px; }
+main[data-page="home"] .dashboard-grid { flex:1; min-height:0; grid-template-columns:minmax(0,1.65fr) minmax(205px,1fr); grid-template-rows:repeat(3,minmax(0,1fr)); gap:10px; }
+main[data-page="home"] .dashboard-grid > .dashboard-latest { grid-column:1; grid-row:1/4; padding:14px 16px; gap:7px; justify-content:space-between; }
+main[data-page="home"] .dashboard-grid > .dashboard-card:not(.dashboard-latest) { grid-column:2; grid-row:auto; padding:12px 14px; min-height:0; gap:5px; }
+main[data-page="home"] .dashboard-card h2 { font-size:15px; margin:0; }
+main[data-page="home"] .widget-heading button { font-size:11px; min-height:27px; padding:3px 7px; }
+main[data-page="home"] .widget-heading .nav-glyph { width:20px; height:20px; }
+main[data-page="home"] .dashboard-flight-heading { gap:5px; }
+main[data-page="home"] .dashboard-flight-heading .dashboard-number { font-size:27px; flex-basis:135px; }
+main[data-page="home"] .dashboard-card-heading time { font-size:11px; }
+main[data-page="home"] .flight-route-summary { gap:6px; }
+main[data-page="home"] .route-summary-endpoint { row-gap:3px; }
+main[data-page="home"] .route-summary-endpoint .time { font-size:24px; }
+main[data-page="home"] .route-summary-endpoint .route-city { font-size:17px; }
+main[data-page="home"] .route-summary-endpoint .code { font-size:25px; }
+main[data-page="home"] .route-summary-endpoint > small { font-size:10px; line-height:1.3; }
+main[data-page="home"] .weather-home { padding:5px 6px; font-size:10px; }
+main[data-page="home"] .dashboard-flight-actions { gap:4px; }
+main[data-page="home"] .dashboard-flight-actions button { min-height:32px; padding:6px 9px; font-size:12px; }
+main[data-page="home"] .flight-action-group { padding:6px 8px; gap:3px; }
+main[data-page="home"] .flight-action-group small { font-size:10px; }
+main[data-page="home"] .dashboard-flight-actions:has(.flight-next) { grid-template-columns:1fr 1fr; align-items:start; }
+main[data-page="home"] .dashboard-fleet .dashboard-aircraft { font-size:12px; padding-block:2px; }
+main[data-page="home"] .dashboard-aircraft div small { font-size:10px; }
+main[data-page="home"] .dashboard-card p { font-size:12px; }
+main[data-page="home"] .dashboard-airports .dashboard-number { font-size:34px; }
+main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"] .dashboard-activity .activity-bars { min-height:28px; }
+.profile-metrics { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.profile-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.profile-stat-tile { display:flex; align-items:center; gap:12px; min-width:0; min-height:105px; padding:14px; border:1px solid var(--glass-border); background:var(--control-glass); }
+.profile-stat-tile svg { flex:none; width:27px; height:27px; color:var(--blue); }
+.profile-stat-tile>div { display:grid; min-width:0; gap:5px; }
+.profile-stat-tile span,.profile-stat-tile small { font-size:12px; color:var(--muted); }
+.profile-stat-tile strong { font-size:23px; font-variant-numeric:tabular-nums; }
+.airport-list button>.row { display:grid; grid-template-columns:145px 72px minmax(0,1fr); gap:10px; }
+.airport-list-hub { display:flex; align-items:center; justify-content:center; }
+.airport-list .hub-badge { margin:0; min-width:58px; height:26px; justify-content:center; padding:2px 6px; border-radius:var(--radius-control); }
+.airport-list-name { min-width:0; }
+.aircraft-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.aircraft-detail-grid>.panel,.aircraft-detail-grid .aircraft-spec-group { margin:0; padding:20px; }
+.aircraft-detail-grid .aircraft-specs-grid { display:contents; }
+.aircraft-detail-grid .aircraft-overview { grid-column:1; grid-row:1; }
+.aircraft-detail-grid .aircraft-spec-group:first-child { grid-column:2; grid-row:1; }
+.aircraft-detail-grid .aircraft-cabin-panel { grid-column:1/-1; grid-row:2; }
+.aircraft-detail-grid .aircraft-spec-group:last-child { grid-column:1/-1; }
+.aircraft-spec-group { align-self:stretch; }
+.aircraft-spec-tiles { align-items:stretch; grid-auto-rows:minmax(70px,auto); }
+.aircraft-overview .aircraft-art { margin-top:12px; }
+/* The journal filter has a real, rounded surface matching the third tour outline. */
+.board-panel>.board-filters { padding:12px; margin-bottom:14px; border:1px solid var(--glass-border); border-radius:var(--radius-tile); background:var(--control-glass); }
+.planner-weather .weather-reserved:has([data-no-taf]),.planner-weather .weather-reserved[data-weather-observation-only] { grid-template-rows:80px minmax(22px,auto); }
+.flight-editor[data-planning][data-planning-step="2"] .flight-editor-body { min-height:0; grid-template-rows:minmax(0,1fr); overflow:hidden; padding:10px 14px; }
+.planner-loading-step,.planner-loading-grid { min-height:0; height:100%; }
+.planner-loading-grid { align-items:stretch; gap:10px; }
+.planner-load-content { min-height:0; gap:7px; grid-template-rows:48px 32px auto auto minmax(0,1fr); }
+.planner-load-content .planner-utc { padding:5px 8px; gap:0; }
+.planner-load-content .planner-utc strong { font-size:22px; }
+.planner-load-content .planner-utc span { font-size:11px; }
+.planner-load-content #plannerGenerate { min-height:32px; padding:4px 8px; }
+.flight-editor[data-planning] .planner-load-content > .flight-editor-section,.planner-load-content .planner-load { padding:9px 12px; }
+.planner-load-content h3 { font-size:15px; }
+.planner-load-content .planner-load strong { font-size:21px; }
+.planner-load-content .planner-load-values strong { font-size:14px; }
+.planner-load-content .planner-load-values>div { padding:5px 8px; }
+.planner-load-content .flight-editor-fields { margin-top:5px; gap:5px 8px; }
+.flight-editor[data-planning] .planner-load-content input { min-height:34px; padding:5px 8px; }
+.planner-load-content .flight-editor-fields label { font-size:11px; }
+.planner-load-content .weight-summary { padding:4px 12px; }
+.planner-load-content .weight-summary>.strip.row { min-height:32px; padding:6px 0; font-size:12px; }
+.planner-seat-map { grid-template-rows:auto minmax(0,1fr) auto; gap:5px; width:175px; min-height:0; padding:8px; }
+.planner-seat-map:has([data-airframe="A321"]) { width:145px; }
+.planner-seat-map:has([data-airframe="A350"]) { width:165px; }
+.seat-heading h3 { font-size:14px; }
+.seat-model { font-size:11px; }
+.seat-figure { min-height:0; }
+.seat-section { gap:1px; padding-bottom:1px; }
+.seat-service-bay { flex-basis:5px; margin-block:1px; }
+.seat-bank { align-items:center; --seat-gap:1px; }
+.seat-section[data-cabin="business"] .seat-bank { --seat-gap:1px; }
+.seat-bank i { width:min(70cqh,calc((100% - (var(--seat-count) - 1) * var(--seat-gap)) / var(--seat-count))); max-height:70cqh; }
+.seat-figure[data-airframe="A350"] [data-cabin="business"] .seat-row:nth-child(even) .seat-bank:is(:first-child,:last-child) { transform:none; }
+@media(max-width:1100px) {
+ .aircraft-detail-grid { grid-template-columns:minmax(0,1fr); }
+ .aircraft-detail-grid .aircraft-overview { grid-column:1; grid-row:1; }
+ .aircraft-detail-grid .aircraft-cabin-panel { grid-column:1; grid-row:2; }
+ .aircraft-detail-grid .aircraft-spec-group:first-child { grid-column:1; grid-row:auto; }
+ .airport-list button>.row { grid-template-columns:130px 64px minmax(0,1fr); gap:6px; }
+ main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,1.75fr) minmax(190px,1fr); }
+ main[data-page="home"] .dashboard-latest .dashboard-flight-details>div { gap:5px; padding:7px; }
+ main[data-page="home"] .dashboard-flight-details svg { width:18px; height:18px; }
+ main[data-page="home"] .dashboard-flight-details dd { font-size:13px; }
+}
+@media(max-height:740px) {
+ main[data-page="home"] .dashboard-heading { margin-bottom:6px; }
+ main[data-page="home"] .dashboard-heading h1 { font-size:23px; }
+ main[data-page="home"] .dashboard-latest { padding:10px 12px; gap:5px; }
+ main[data-page="home"] .route-summary-endpoint .time { font-size:21px; }
+ main[data-page="home"] .route-summary-endpoint .code { font-size:22px; }
+ main[data-page="home"] .route-summary-endpoint .route-city { font-size:15px; }
+ main[data-page="home"] .dashboard-card h2 { font-size:13px; }
+ main[data-page="home"] .dashboard-card:not(.dashboard-latest) { padding:9px 11px; }
+ main[data-page="home"] .dashboard-airports .dashboard-number { font-size:28px; }
+ main[data-page="home"] .dashboard-flight-details>div { min-height:54px; }
+ .flight-editor-header,.flight-editor-footer { padding-block:10px; }
+ .flight-editor[data-planning] .planner-steps { padding-block:8px; }
+}

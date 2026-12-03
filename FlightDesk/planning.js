@@ -284,15 +284,20 @@ function fleetCabinDiagram(aircraft){
   const banks=plan[kind];
   if(!banks)return '';
   const economy=kind==='economy', wide=banks.length===3;
-  const width=kind==='business'?13:kind==='comfort'?10:8, height=kind==='business'?12:8;
+  const width=kind==='business'?13:kind==='comfort'?10:8;
+  const angle=kind==='business'&&short==='B777'?12:0, radians=angle*Math.PI/180;
+  const total=banks.reduce((a,b)=>a+b,0), gap=1.5, aisle=5.5;
+  const maxBound=(80-(total-banks.length)*gap-(banks.length-1)*aisle)/total;
+  const height=Math.min(kind==='business'?12:8,(maxBound-Math.sin(radians)*width)/Math.cos(radians));
+  const boundHeight=height*Math.cos(radians)+width*Math.sin(radians);
+  const stackHeight=total*boundHeight+(total-banks.length)*gap+(banks.length-1)*aisle;
+  const bankStarts=banks.map((_,bank)=>82-stackHeight/2+banks.slice(0,bank).reduce((sum,n)=>sum+n*boundHeight+(n-1)*gap+aisle,0));
   const seat=(number,x,bank,index)=>{
    if(economy&&plan.rowMasks[number]?.[bank][index]==='0')return '';
    const middle=wide&&bank===1, right=bank===banks.length-1;
-   const gap=height+2;
-   let y=middle?82-(banks[bank]-1)*gap/2+index*gap:right?115-(banks[bank]-1-index)*gap:49+index*gap;
-   const angle=kind==='business'&&short==='B777'?(right?-12:12):0;
-   if(kind==='business'&&short==='A350'&&number%2===0&&!middle)y+=right?-3:3;
-   return `<rect class="cabin-seat-shape" x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="2"${angle?` transform="rotate(${angle} ${x} ${y})"`:''}/>`;
+   const y=bankStarts[bank]+boundHeight/2+index*(boundHeight+gap);
+   const rotation=angle?(right?-angle:angle):0;
+   return `<rect class="cabin-seat-shape" x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" rx="2"${rotation?` transform="rotate(${rotation} ${x} ${y})"`:''}/>`;
   };
   const rows=stations[kind].map(([first,last,start,pitch])=>Array.from({length:last-first+1},(_,index)=>{
    const number=first+index, x=start+index*pitch;
@@ -392,7 +397,7 @@ function bindPlanningSteps(form){
    }
    occupiedSeats=occupied;
   }
-  byId('plannerWeights').innerHTML=weightSummary(aircraft,Object.fromEntries(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg'].map(k=>[k,fields[k]?.value??null])));
+  byId('plannerWeights').innerHTML=weightSummary(aircraft,Object.fromEntries(['pax','baggageKg','cargoKg','takeoffFuelKg','landingFuelKg'].map(k=>[k,fields[k]?.value??null])),{includeFuel:false});
   byId('plannerBaggage').textContent=(fields.baggageKg.value||'—')+' '+tr('кг');
   byId('plannerCargo').textContent=(fields.cargoKg.value||'—')+' '+tr('кг');
   if(step===steps.length-1){

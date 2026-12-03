@@ -29,10 +29,10 @@ function aircraftWeights(aircraft,values){
  }
  return {totalCargoKg,payloadKg,zfwKg,takeoffKg,landingKg,warnings};
 }
-function weightSummary(aircraft,values){
+function weightSummary(aircraft,values,{includeFuel=true}={}){
  const result=aircraftWeights(aircraft,values);
  const entries=[['Общая грузовая загрузка',result.totalCargoKg],['Полезная нагрузка',result.payloadKg],['ZFW',result.zfwKg],['TOW',result.takeoffKg],['LW',result.landingKg]];
- return '<div class="panel weight-summary">'+entries.map(([key,value])=>'<div class="strip row"><span>'+tr(key)+'</span><strong>'+(value===null?'—':Math.round(value).toLocaleString(appLanguage())+' '+tr('кг'))+'</strong></div>').join('')+
+ return '<div class="panel weight-summary">'+entries.filter(([key])=>includeFuel||!['TOW','LW'].includes(key)).map(([key,value])=>'<div class="strip row"><span>'+tr(key)+'</span><strong>'+(value===null?'—':Math.round(value).toLocaleString(appLanguage())+' '+tr('кг'))+'</strong></div>').join('')+
  result.warnings.map(w=>'<p class="late" role="alert">'+tr('Превышено ограничение')+' '+esc(w.key)+': '+w.value.toLocaleString(appLanguage())+' / '+w.limit.toLocaleString(appLanguage())+'</p>').join('')+'</div>';
 }
 function fuelEditorValues(form){

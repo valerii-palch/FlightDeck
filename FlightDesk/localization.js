@@ -1,4 +1,5 @@
 const english = {
+ "Перевезено пассажиров": "Passengers carried",
  "Прогноз на текущее время": "Forecast for the current time",
  "Черновик рейса": "Flight draft",
  "Продолжить сохранённое заполнение или создать новый рейс?": "Continue the saved draft or create a new flight?",

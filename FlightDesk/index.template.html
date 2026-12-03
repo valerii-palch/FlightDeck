@@ -398,7 +398,7 @@ function airportRows() {
  return '<div class="airport-list">'+matches.slice(start,start+airportPageSize).map(a=>{
   const info=airportInfo(a.icao);
   return '<button data-airport="'+esc(a.icao)+'" class="'+(a.icao===airportCode?'active':'')+'"><span class="row">'+codeLabel(a.icao)+
-   hubBadge(a)+'<span class="airport-list-name">'+esc(airportCity(a.icao))+(appLanguage()==='ru'&&info?.cityEn?'<small lang="en">'+esc(info.cityEn)+'</small>':'')+'</span></span></button>';
+   '<span class="airport-list-hub">'+hubBadge(a)+'</span><span class="airport-list-name">'+esc(airportCity(a.icao))+(appLanguage()==='ru'&&info?.cityEn?'<small lang="en">'+esc(info.cityEn)+'</small>':'')+'</span></span></button>';
  }).join('')+`</div><div class="airport-pagination"><button data-airport-page="-1" aria-label="${tr("Предыдущая страница")}" `+(airportListPage===0?'disabled':'')+'>←</button>'+
  '<small>'+(start+1)+'–'+Math.min(matches.length,start+airportPageSize)+` ${tr("из")} `+matches.length+'</small>'+
  `<button data-airport-page="1" aria-label="${tr("Следующая страница")}" `+(airportListPage===total-1?'disabled':'')+'>→</button></div>';
@@ -1103,6 +1103,8 @@ setInterval(()=>{
   dashTrack.style.setProperty('--progress',progress+'%');
   dashTrack.setAttribute('aria-valuenow',progress);
   dashTrack.setAttribute('aria-valuetext',routeProgressLabel(current,progress));
+  const elapsed=flightAirborneMinutes(current,now.getTime()),output=byId('dashboardAirborne');
+  if(output)output.textContent=elapsed===null?'—':duration(elapsed);
  }
 },1000);
 </script></body></html>

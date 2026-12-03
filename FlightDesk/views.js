@@ -191,13 +191,8 @@ function dashboardFlightEndpoint(code,label,planned,actual,date) {
   (name&&name!==city&&name!==code?'<small class="dashboard-airport-name">'+esc(name)+'</small>':'')+weatherPanel(code)+'</div>';
 }
 function dashboardFlightFacts(f,times) {
- const recorded=physicalLegs(f).filter(leg=>legFlown(leg)&&(Number.isFinite(leg.actualMinutes)||
-  (leg.atd&&leg.ata)));
- const plannedMinutes=Math.round((times.scheduledArrival-times.scheduledDeparture)/minute);
- const minutes=recorded.length?recorded.reduce((total,leg)=>total+loggedMinutes(leg),0):plannedMinutes;
  const item=(icon,label,value)=>'<div>'+navIcon(icon)+'<div><dt>'+tr(label)+'</dt><dd>'+value+'</dd></div></div>';
- return '<dl class="dashboard-flight-details">'+item('clock',recorded.length?'Время полета':'Время полета по плану',duration(minutes))+
-  item('pilot','Пассажиры',esc(f.pax??'—'))+item('fleet','Самолёт',esc(aircraftModel(aircraftFor(f.tail)))+'<small>'+esc(f.tail)+'</small>')+item('journal','Тип рейса',esc(tr(flightType(f))))+'</dl>';
+ return '<dl class="dashboard-flight-details">'+item('pilot','Пассажиры',esc(recordedPassengerCount(f)??'—'))+item('fleet','Самолёт',esc(aircraftModel(aircraftFor(f.tail)))+'<small>'+esc(f.tail)+'</small>')+item('journal','Тип рейса',esc(tr(flightType(f))))+'</dl>';
 }
 function home() {
  const rows=summaryFlights();
@@ -218,7 +213,7 @@ function home() {
  (latest?'<div class="dashboard-flight-heading"><p class="dashboard-number">'+'<span>'+flightNumber(latest)+'</span></p><div class="flight-badges">'+statusBadge(latest)+delayBadge(latest)+'</div></div>'+
  flightRouteSummary(latest)+
  '<div class="dashboard-flight-meter"><div class="dashboard-progress-track" id="dashboardFlightProgress" role="progressbar" aria-label="'+tr('Прогресс рейса')+'" aria-valuenow="'+progress+'" aria-valuetext="'+esc(routeProgressLabel(latest,progress))+'" data-flight-id="'+esc(latest.id)+'" style="--progress:'+progress+'%">'+
- '<span class="dashboard-progress-fill"></span><span class="dashboard-progress-plane" aria-hidden="true">'+planeIcon+'</span></div></div>'+
+ '<span class="dashboard-progress-fill"></span><span class="dashboard-progress-plane" aria-hidden="true">'+planeIcon+'</span></div><div class="dashboard-airborne" id="dashboardAirborne" data-flight-id="'+esc(latest.id)+'">'+(flightAirborneMinutes(latest)===null?'—':duration(flightAirborneMinutes(latest)))+'</div></div>'+
  dashboardFlightFacts(latest,times)+'<footer class="dashboard-flight-actions"><button class="flight-open" data-flight="'+esc(latest.id)+'">'+`${tr("Открыть данные рейса")}</button>`+nextFlightButton(latest)+'</footer>':`<p class="muted">${tr("Нет запланированных или выполненных рейсов")}</p>`)+
  '</section>'+
  `<section class="panel dashboard-card dashboard-activity" data-tone="journal"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('journal')}</span>${tr("Активность")}</h2><button data-page="journal">${tr("Журнал полетов")}</button></header><p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
@@ -252,13 +247,13 @@ function aircraftPage() {
  const rows = newest(summaryFlights().filter(f=>f.tail===a.tail));
  const stats = flightStats(rows);
  return `<div class="controls page-actions"><button data-page="fleet">← ${tr("К флоту")}</button><button data-tail="`+a.tail+`">${tr("Полетный центр борта")}</button></div>`+
- '<div class="grid two"><section class="panel"><h2>'+a.type+'</h2><p class="muted">'+tr(a.name)+' · '+a.tail+'</p>'+
+ '<div class="aircraft-detail-grid"><section class="panel aircraft-overview"><h2>'+a.type+'</h2><p class="muted">'+tr(a.name)+' · '+a.tail+'</p>'+
  (aircraftDisplayName(a)?'<p class="airframe-name">'+tr('Название самолёта')+' · '+esc(aircraftDisplayName(a))+'</p>':'')+aircraftImage(a)+`<div class="strip row"><span>${tr("Выполнено перелетов")}</span><strong>`+stats.count+`</strong></div><div class="strip row"><span>${tr("Налет по журналу")}</span><strong>`+duration(stats.minutes)+'</strong></div></section>'+
- `<section class="panel"><h2>${tr("Пассажирский салон")}</h2><div class="strip row"><span>${tr("Всего мест")}</span><strong>`+capacity(a)+'</strong></div>'+
- a.seats.map((n,i)=>'<div class="strip row"><span>'+[tr("Эконом"),tr("Комфорт"),tr("Бизнес")][i]+'</span><strong>'+(n||'—')+'</strong></div>').join('')+
- (a.short==='B777'?`<p class="facts muted">${tr("Стоянки по списку Airbus A350")}</p>`:'')+'</section></div>'+
- aircraftSpecificationRows(a)+`<section class="panel facts"><h2>${tr("Схема салона")}</h2>`+fleetCabinDiagram(a)+'</section>'+
+ `<section class="panel aircraft-cabin-panel"><h2>${tr("Схема салона")}</h2>`+fleetCabinDiagram(a)+'</section>'+aircraftSpecificationRows(a)+'</div>'+
  `<section class="panel facts"><h2>${tr("Рейсы борта")}</h2>`+(rows.length?flightTable(rows):`<p class="muted">${tr("Рейсов пока нет.")}</p>`)+'</section>';
+}
+function profileStatTile(icon,label,value,detail=''){
+ return '<div class="profile-stat-tile">'+navIcon(icon)+'<div><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(detail?'<small>'+esc(detail)+'</small>':'')+'</div></div>';
 }
 function pilot() {
  const rows=summaryFlights();
@@ -273,13 +268,11 @@ function pilot() {
  const international = routes.filter(f=>airport(f.dep).country!==airport(f.arr).country).length;
  const name=preferences().profileName;
  return `<section class="panel pilot-identity">${profileAvatar()}<div class="pilot-name"><div class="eyebrow">${tr("Летная книжка · симулятор")}</div><h2>${esc(name||tr('Летная книжка'))}</h2></div><div class="pilot-profile-actions"><button data-action="profile-name">${tr(name?'Изменить имя':'Указать имя')}</button><button type="button" id="cloudLogout"${cloudBusy?' disabled':''}>${tr('Выйти')}</button></div></section>`+pilotRankPanel(stats.minutes)+
- '<div class="profile-metrics facts">'+metric(tr("Общее время"),duration(stats.minutes))+metric(tr("Выполнено перелетов"),stats.count)+metric(tr("Посадки"),landings)+metric(tr("Страны"),travelAchievements(rows).countries.size)+'</div>'+
+ '<div class="profile-metrics facts">'+metric(tr("Общее время"),duration(stats.minutes))+metric(tr("Выполнено перелетов"),stats.count)+metric(tr("Посадки"),landings)+metric(tr("Страны"),travelAchievements(rows).countries.size)+metric(tr('Перевезено пассажиров'),transportedPassengers(rows).toLocaleString(appLanguage()))+'</div>'+
  `<div class="grid two facts"><section class="panel"><h2>${tr("Налет по типам")}</h2>`+
- fleet.map(a=>{const part=flightStats(rows.filter(f=>f.tail===a.tail));return '<div class="strip row"><span>'+a.type+'</span><strong>'+duration(part.minutes)+' · '+part.count+` ${tr("перел.")}</strong></div>`;}).join('')+'</section>'+
- `<section class="panel"><h2>${tr("Активность")}</h2>`+[30,90].map(days=>{const part=recent(days);return `<div class="strip row"><span>${tr("За")} `+days+` ${tr("дней UTC")}</span><strong>`+duration(part.minutes)+' · '+part.count+` ${tr("перел.")}</strong></div>`;}).join('')+
- `<div class="strip row"><span>${tr("Внутренние перелеты")}</span><strong>`+domestic+'</strong></div>'+
- `<div class="strip row"><span>${tr("Международные перелеты")}</span><strong>`+international+'</strong></div>'+
- `<p class="facts muted">${tr("При отсутствии записанного времени используется интервал между фактическим вылетом и прилетом.")}</p></section></div>`+routeMap()+achievementPanel()+cloudProfilePanel();
+ '<div class="profile-stat-grid">'+fleet.map(a=>{const part=flightStats(rows.filter(f=>f.tail===a.tail));return profileStatTile('fleet',aircraftModel(a),duration(part.minutes),part.count+' '+tr('перел.'));}).join('')+'</div></section>'+ 
+ `<section class="panel"><h2>${tr("Активность")}</h2><div class="profile-stat-grid">`+[30,90].map(days=>{const part=recent(days);return profileStatTile('clock',tr('За')+' '+days+' '+tr('дней UTC'),duration(part.minutes),part.count+' '+tr('перел.'));}).join('')+
+ profileStatTile('home',tr('Внутренние перелеты'),domestic)+profileStatTile('airports',tr('Международные перелеты'),international)+'</div></section></div>' +routeMap()+achievementPanel()+cloudProfilePanel();
 }
 
 function displayRouteLeg(f) {

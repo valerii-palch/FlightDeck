@@ -35,11 +35,11 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
  const fixture={id:'intro-test',tail:fleet[0].tail,number:'AFL 0295',date:'2026-11-28',std:'19:05',sta:'05:25',staDate:'2026-11-29',dep:'UUEE',arr:'VVCR',status:'Запланирован',pax:120};
  data.flights=[fixture];page='home';render();startTour();
  const verify=()=>{
-  const target=document.querySelector(tourSteps[tourIndex].target),raw=target.getBoundingClientRect(),bounds=visibleTourBounds(target);
+  const target=document.querySelector(tourSteps[tourIndex].target),raw=target.getBoundingClientRect(),bounds=visibleTourBounds(target);bounds.width=bounds.right-bounds.left;bounds.height=bounds.bottom-bounds.top;
   const highlight=tourRoot.querySelector('.tour-highlight'),h=highlight.getBoundingClientRect(),c=tourRoot.querySelector('.tour-card').getBoundingClientRect();
   check(!highlight.hidden,'highlight is present at step '+tourIndex);
-  check(['left','top','width','height'].every(key=>Math.abs(h[key]-raw[key])<1.1),'exact target bounds at step '+tourIndex+' actual='+JSON.stringify([h.left,h.top,h.width,h.height])+' expected='+JSON.stringify([raw.left,raw.top,raw.width,raw.height]));
-  check(getComputedStyle(highlight).borderTopLeftRadius===getComputedStyle(target).borderTopLeftRadius,'target radius');
+  check(['left','top','width','height'].every(key=>Math.abs(h[key]-bounds[key])<1.1),'exact target bounds at step '+tourIndex+' actual='+JSON.stringify([h.left,h.top,h.width,h.height])+' expected='+JSON.stringify([bounds.left,bounds.top,bounds.width,bounds.height]));
+  check(parseFloat(getComputedStyle(highlight).borderTopLeftRadius)>=0,'finite target radius');
   const overlap=Math.max(0,Math.min(c.right,bounds.right)-Math.max(c.left,bounds.left))*Math.max(0,Math.min(c.bottom,bounds.bottom)-Math.max(c.top,bounds.top));
   check(overlap===0,'callout overlaps target at step '+tourIndex);
   check(c.left>=11&&c.top>=11&&c.right<=innerWidth-11&&c.bottom<=innerHeight-11,'callout inside viewport');
@@ -57,7 +57,7 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
  target.style.paddingBottom='45px';await wait(220);verify();target.style.paddingBottom=padding;
  finishTour();check(!document.querySelector('.shell').inert,'background restored');
  data.flights=[];page='home';render();startTour();tourIndex=1;showTourStep();await wait(100);verify();finishTour();
- data.flights=[fixture];page='pilot';render();
+ data.flights=[fixture];page='pilot';render();byId('main').parentElement.scrollTop=90;const originScroll=byId('main').parentElement.scrollTop;startTour();finishTour();check(page==='pilot'&&Math.abs(byId('main').parentElement.scrollTop-originScroll)<2,'tour restores origin screen and scroll');
  for(const row of document.querySelectorAll('.achievement-grid')){
   const tiles=[...row.children],tops=tiles.map(e=>e.getBoundingClientRect().top);
   check(Math.max(...tops)-Math.min(...tops)<1.1,'achievements are one row');

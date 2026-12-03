@@ -15,6 +15,49 @@ function physicalLegs(f) {
  return next?[first,next]:[first];
 }
 
+// Derived monitoring values only: never write elapsed time or totals back to a journal.
+function flightAirborneMinutes(f,now=Date.now()) {
+ const legs=physicalLegs(f).filter(leg=>leg.status!=='Отменен');
+ const beforeFlight=preflightStatuses.includes(f.status);
+ if(beforeFlight){
+  const t=flightTimes(f),minutes=(t.scheduledArrival-t.scheduledDeparture)/minute;
+  return Number.isFinite(minutes)&&minutes>=0?Math.round(minutes):null;
+ }
+ if(f.status==='Отменен')return null;
+ let total=0,known=false;
+ for(const [index,leg] of legs.entries()){
+  const t=flightTimes(leg);
+  if(legFlown(leg)||(index===0&&isDiversion(f)&&alternateLanded(f))){
+   const actual=actualFlightMinutes(leg,t);
+   // Legacy actualMinutes is recorded actual duration, never a schedule substitute.
+   const value=actual??(Number.isFinite(leg.actualMinutes)&&leg.actualMinutes>=0?leg.actualMinutes:null);
+   if(value===null)return null;
+   total+=value;known=true;
+  }else if(['Вылетел','Уход на запасной'].includes(leg.status)){
+   if(!Number.isFinite(t.actualDeparture)||!Number.isFinite(now)||now<t.actualDeparture)return null;
+   total+=Math.floor((now-t.actualDeparture)/minute);known=true;
+  }
+ }
+ return known?total:null;
+}
+function recordedPassengerCount(f){
+ const number=value=>value!==null&&value!==undefined&&value!==''&&Number.isInteger(Number(value))&&Number(value)>=0?Number(value):null;
+ return number(f.actualPax)??number(f.pax);
+}
+function transportedPassengers(rows){
+ const continuations=new Set(rows.map(f=>f.continuation?.originalId).filter(Boolean)),seen=new Set();
+ let total=0;
+ for(const f of rows){
+  if(f.demo||!f.id||seen.has(f.id)||continuations.has(f.id))continue;
+  seen.add(f.id);
+  // An inbound alternate landing is not completion of the original flight.
+  if(journalStatus(f)!=='Выполнен'||!flown(f))continue;
+  const count=recordedPassengerCount(f);
+  if(count!==null)total+=count;
+ }
+ return total;
+}
+
 function migrateDiversion(state) {
  // The source workbook records the documented SU 1485 continuation as row 3-62.
  const first=state.flights.find(f=>f.id==='3-60');

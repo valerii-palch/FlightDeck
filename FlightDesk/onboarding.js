@@ -1,6 +1,6 @@
 const feedbackEmail='valvah2000@gmail.com';
 const tourStorageKey='flightdeck.onboarding.v1';
-let tourRoot=null,tourIndex=0,tourReturnPage='home',tourFrame,tourResizeObserver,tourTarget,tourWatch,tourLastBounds;
+let tourRoot=null,tourIndex=0,tourReturnPage='home',tourReturnState,tourFrame,tourResizeObserver,tourTarget,tourWatch,tourLastBounds;
 const tourSteps=[
  {page:'home',target:'.sidebar-new',title:'Добавь рейс',body:'Укажи маршрут, дату и время вылета.'},
  {page:'home',target:'.dashboard-latest',title:'Следи за рейсом',body:'Открой карточку рейса, чтобы отметить этапы полёта.'},
@@ -24,8 +24,13 @@ function finishTour(){
  window.removeEventListener('resize',positionTour);
  document.removeEventListener('scroll',positionTour,true);
  document.removeEventListener('keydown',tourKeydown,true);
- page=tourReturnPage;render();
- document.querySelector('[data-action="settings"]')?.focus();
+ page=tourReturnPage;
+ if(tourReturnState){({tail,selected,explicitAircraft,detailTail,airportCode}=tourReturnState);}
+ render();
+ const workspace=byId('main').parentElement;
+ workspace.scrollTop=tourReturnState?.scroll||0;
+ (tourReturnState?.focus?.isConnected?tourReturnState.focus:byId('main').querySelector('h1'))?.focus({preventScroll:true});
+ tourReturnState=null;
  maybeOfferUpdate();
 }
 function tourKeydown(event){
@@ -66,8 +71,8 @@ function positionTour(immediate=false){
    V ${top+tl} A ${tl} ${tl} 0 0 1 ${left+tl} ${top} Z`.replace(/\s+/g,' ');
   tourRoot.querySelector('.tour-shade').style.clipPath=`path(evenodd, "M 0 0 H ${innerWidth} V ${innerHeight} H 0 Z ${hole}")`;
   const highlight=tourRoot.querySelector('.tour-highlight');
-  Object.assign(highlight.style,{left:raw.left+'px',top:raw.top+'px',width:raw.width+'px',height:raw.height+'px',borderRadius:style.borderRadius,
-   clipPath:`inset(${top-raw.top}px ${raw.right-right}px ${raw.bottom-bottom}px ${left-raw.left}px)`});
+  Object.assign(highlight.style,{left:left+'px',top:top+'px',width:(right-left)+'px',height:(bottom-top)+'px',
+   borderRadius:`${tl}px ${tr}px ${br}px ${bl}px`,clipPath:'none'});
   const card=tourRoot.querySelector('.tour-card'),pad=12,gap=16;
   const areas=[
    {side:'below',left:pad,top:bottom+gap,right:innerWidth-pad,bottom:innerHeight-pad},
@@ -106,7 +111,8 @@ function showTourStep(){
 }
 function startTour(){
  if(tourRoot||byId('splash').getAttribute('aria-hidden')!=='true')return;
- byId('dialog').close();tourReturnPage=page;tourIndex=0;
+ tourReturnPage=page;tourReturnState={tail,selected,explicitAircraft,detailTail,airportCode,scroll:byId('main').parentElement.scrollTop,focus:document.activeElement};
+ byId('dialog').close();tourIndex=0;
  tourRoot=document.createElement('div');tourRoot.className='tour-overlay';
  tourRoot.innerHTML='<div class="tour-shade" aria-hidden="true"></div><div class="tour-highlight" aria-hidden="true"></div><section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle" aria-describedby="tourDescription"><div class="row"><small class="tour-count"></small><button type="button" data-tour="skip">'+tr('Пропустить')+'</button></div><h2 id="tourTitle"></h2><p class="tour-description" id="tourDescription"></p><div class="controls"><button type="button" data-tour="back">'+tr('Назад')+'</button><button type="button" class="primary" data-tour="next"></button></div></section>';
  document.body.append(tourRoot);document.querySelector('.shell').inert=true;

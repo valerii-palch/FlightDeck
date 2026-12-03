@@ -391,7 +391,7 @@ async function testApplication() {
 
     await page.addScriptTag({content:await readFile(resolve(__dirname,'flight-updates-check.js'),'utf8')});
     const featureWindow=await app.browserWindow(page);
-    for(const [width,height,language] of [[960,760,'ru'],[1400,900,'en']]){
+    for(const [width,height,language] of [[960,700,'ru'],[1400,900,'en']]){
       await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
       for(const view of ['home','empty','planner','loading','fuel','fleet','prompt','weather']){

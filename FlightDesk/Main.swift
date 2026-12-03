@@ -162,7 +162,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         window.titlebarSeparatorStyle = .none
         window.contentView = webView
         unconstrainedContentMaxSize = window.contentMaxSize
-        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(640, windowedContentSize.height))
+        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(700, windowedContentSize.height))
         let dragHandle = WindowDragHandle(frame: .zero)
         dragHandle.translatesAutoresizingMaskIntoConstraints = false
         webView.addSubview(dragHandle)
@@ -336,7 +336,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         var components = URLComponents(string: "https://aviationweather.gov/api/\(path)/\(product)")!
         components.queryItems = [URLQueryItem(name: "ids", value: ids.joined(separator: ",")), URLQueryItem(name: "format", value: "json")]
         var request = URLRequest(url: components.url!, timeoutInterval: 20)
-        request.setValue("FlightDeck/0.6.2 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
+        request.setValue("FlightDeck/0.6.3 (virtual flight simulator)", forHTTPHeaderField: "User-Agent")
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async {
                 if let response = response as? HTTPURLResponse, response.statusCode == 404, path == "data" {
@@ -357,7 +357,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     private func lockWindowedSize() {
-        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(640, windowedContentSize.height))
+        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(700, windowedContentSize.height))
         window.contentMaxSize = unconstrainedContentMaxSize
         if let frame = windowedFrame { window.setFrame(frame, display: true) }
     }
@@ -729,7 +729,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         guard index < 2 else { verifyLayout(); return }
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
-        window.setContentSize(NSSize(width: index == 0 ? 960 : 1400, height: index == 0 ? 760 : 900))
+        window.setContentSize(NSSize(width: index == 0 ? 960 : 1400, height: index == 0 ? 700 : 900))
         do {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             let script = try String(contentsOf: root.appendingPathComponent("tests/flight-updates-check.js"), encoding: .utf8)

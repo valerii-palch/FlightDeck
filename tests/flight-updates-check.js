@@ -24,6 +24,7 @@ async function verifyFlightUpdates(language='ru'){
  const routeInputs=[...form.querySelectorAll('.planner-route-fields input[name]')].map(e=>e.name);
  check(routeInputs.join('|')==='dep|arr|date|staDate|std|sta|localDeparture|localArrival','route inputs follow airport, UTC date, UTC time, Local rows');
  check(Boolean(byId('plannerWeather').compareDocumentPosition(form.querySelector('.planner-route-fields'))&Node.DOCUMENT_POSITION_FOLLOWING),'weather is above route');
+ check(!byId('plannerWeather').querySelector('.weather-forecast'),'creation has METAR without TAF block');
  check(form.querySelector('.planner-route-options select').name==='type'&&form.querySelectorAll('.planner-route-options select')[1].name==='status','matching type/status cards');
 
  set(form,'status','Выполнен');byId('plannerNext').click();
@@ -35,6 +36,10 @@ async function verifyFlightUpdates(language='ru'){
  set(form,'pax','10');check(Number(form.elements.baggageKg.value)>=100&&Number(form.elements.baggageKg.value)<=230,'pax updates baggage');
  set(form,'baggageKg','177');set(form,'cargoKg','33');
  check(!form.elements.takeoffFuelKg&&!form.elements.landingFuelKg,'fuel inputs are absent from flight creation');
+ check(byId('plannerWeights').querySelectorAll('.strip').length===3,'loading has payload, cargo and ZFW only');
+ const body=form.querySelector('.flight-editor-body'),loading=byId('planner-loading').getBoundingClientRect();
+ check(body.scrollHeight<=body.clientHeight+1,'loading fits without scrolling '+body.scrollHeight+'/'+body.clientHeight);
+ check(loading.bottom<=body.getBoundingClientRect().bottom+1,'loading stays inside editor body');
  byId('plannerNext').click();check(step()==='planner-review','review after completed timing/load');
  byId('plannerSave').click();
  check(data.flights.length===1&&!!byId('confirmReturnFlight'),'original saved before return prompt');
@@ -85,11 +90,18 @@ async function verifyFlightUpdates(language='ru'){
  byId('plannerNext').click();byId('plannerSave').click();check(data.flights.length===count,'overweight cannot be committed');
  byId('dialog').close();await wait(40);
  requestNewFlight();byId('newFlightDraft').click();check(!data.flightDraft&&byId('editForm').elements.dep.value==='','new choice clears only the draft after confirmation');byId('dialog').close();await wait(30);delete data.flightDraft;
- page='home';render();check(document.querySelectorAll('.dashboard-flight-details > div').length===4,'four facts in home 2x2 grid');
+ page='home';render();check(document.querySelectorAll('.dashboard-flight-details > div').length===3,'three facts in one home row');
  const facts=[...document.querySelectorAll('.dashboard-flight-details > div')].map(e=>e.getBoundingClientRect());
- check(Math.abs(facts[0].y-facts[1].y)<1&&facts[2].y>facts[0].y&&Math.abs(facts[2].y-facts[3].y)<1,'two equal rows');
+ check(facts.every(r=>Math.abs(r.y-facts[0].y)<1),'one aligned row');
  check(Math.abs(facts[0].width-facts[1].width)<1,'equal tile widths');
  check(!document.querySelector('.latest-meta'),'duplicate aircraft line removed');
+ check(byId('dashboardAirborne').textContent===duration(95),'actual duration under progress');
+ const workspace=byId('main').parentElement;
+ check(workspace.scrollHeight<=workspace.clientHeight+1,'home fits without vertical scroll: '+workspace.scrollHeight+'/'+workspace.clientHeight);
+ check(document.querySelector('.dashboard-grid').getBoundingClientRect().bottom<=innerHeight+1,'dashboard stays inside viewport');
+ page='pilot';render();
+ check(document.querySelectorAll('.profile-stat-tile').length>=5,'profile has glass type/activity tiles');
+ check(document.querySelector('#main').textContent.includes(tr('Перевезено пассажиров')),'passenger total shown');
  detailTail=fleet[0].tail;page='aircraft';render();
  check(document.querySelectorAll('.aircraft-spec-group').length===6,'aircraft specs have six thematic groups');
  check(document.querySelector('.aircraft-specs-grid').textContent.includes('CFM56-5B3')&&document.querySelector('.aircraft-specs-grid').textContent.includes('SDE3FGHIRWY'),'engines and equipment retained');
@@ -101,11 +113,11 @@ async function verifyFlightUpdates(language='ru'){
  page='home';render();check(!document.querySelector('.weather-home .weather-stamp')&&!document.querySelector('.weather-home details'),'home weather is minimal');
  await aviationWeather.ensure(['UUEE','USPP'],true);updateWeatherPanels();
  check(document.querySelector('[data-weather-code] .weather-category')?.textContent==='VFR','actual conditions rendered');
- check(document.querySelector('[data-weather-historical] .weather-current-label')?.textContent===tr('Сейчас'),'completed flight weather explicitly current');
+ check(!document.querySelector('.weather-current-label')&&document.querySelector('[data-weather-historical]')?.title.includes(tr('Текущая погода, не на дату рейса')),'compact historical weather remains explicitly current in tooltip');
  openAirportCard('UUEE');check(byId('dialog').textContent.includes('METAR UUEE')&&byId('dialog').textContent.includes('TAF UUEE'),'airport details show original reports');
  aviationWeather.request=async()=>{throw Error('offline fixture');};await aviationWeather.ensure(['UUEE'],true);updateWeatherPanels();
  check(byId('dialog').textContent.includes(tr('Нет обновления. Показан кеш.'))&&byId('dialog').textContent.includes('METAR UUEE'),'offline cache remains visible');
- window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));byId('dialog').close();requestNewFlight();}else if(view==='planner'){editFlight();fill(byId('editForm'));}else if(view==='loading'){editFlight();fill(byId('editForm'));byId('plannerNext').click();}else if(view==='fleet'){detailTail=fleet[0].tail;page='aircraft';render();document.querySelector('.aircraft-specs-grid').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
+ window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));byId('dialog').close();requestNewFlight();}else if(view==='planner'){editFlight();fill(byId('editForm'));}else if(view==='loading'){editFlight();fill(byId('editForm'));byId('plannerNext').click();}else if(view==='fleet'){detailTail=fleet[0].tail;page='aircraft';render();document.querySelector('.aircraft-overview').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
  window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
- return 'PASS: new flight workflow, separate actuals, return, clear/draft, loading, weight guards, 2x2 facts, METAR/TAF and offline cache ('+language+')';
+ return 'PASS: new flight workflow, separate actuals, return, clear/draft, loading, weight guards, three facts, METAR/TAF and offline cache ('+language+')';
 }
