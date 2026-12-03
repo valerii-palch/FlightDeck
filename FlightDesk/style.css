@@ -2002,7 +2002,7 @@ body .flight-editor[data-planning] :is(.panel,.flight-editor-section,.planner-ut
 .dashboard-flight-details dd { font-size:15px; margin-top:3px; }
 .dashboard-flight-details dd small { font-size:10px; margin-top:2px; }
 /* Main and supplementary cards share one viewport at supported window sizes. */
-.shell { grid-template-columns:clamp(180px,18vw,220px) minmax(0,1fr); }
+.shell { grid-template-columns:clamp(214px,18vw,220px) minmax(0,1fr); }
 main[data-page="home"] { height:calc(100dvh - var(--window-toolbar-height)); min-height:0; max-height:calc(100dvh - var(--window-toolbar-height)); padding:12px 18px 16px; display:flex; flex-direction:column; }
 main[data-page="home"] .dashboard-heading { flex:none; min-height:30px; margin-bottom:10px; }
 main[data-page="home"] .dashboard-heading h1 { font-size:27px; }
@@ -2115,3 +2115,14 @@ main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"
 
 .planner-load-content .planner-load-track { margin:8px 0 9px; }
 .planner-load-content .planner-load > strong { margin-top:4px; }
+
+@media(max-height:740px) {
+ .sidebar { padding:10px 12px; gap:7px; }
+ .sidebar-pages { gap:2px; padding-block:0; }
+ .sidebar .sidebar-pages button[data-page] { min-height:36px; padding:3px 8px; grid-template-columns:30px minmax(0,1fr); gap:8px; }
+ .sidebar-pages .nav-glyph { width:28px; height:28px; }
+ .sidebar .sidebar-fleet button.tail { min-height:38px; padding:4px 8px; }
+ .sidebar-fleet,.sidebar-footer { padding-top:7px; gap:2px; }
+ .sidebar-fleet h2 { padding:0 8px 2px; }
+ .sidebar-footer .app-credit { padding-top:4px; font-size:11px; }
+}

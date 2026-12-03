@@ -394,12 +394,13 @@ async function testApplication() {
     for(const [width,height,language] of [[960,700,'ru'],[1400,900,'en']]){
       await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
-      for(const view of ['home','empty','planner','loading','fuel','fleet','prompt','weather']){
+      for(const view of ['home','empty','planner','loading','loading-a350','loading-b777','fuel','fleet','fleet-a350','fleet-b777','profile','catalog','prompt','weather']){
         await page.evaluate(view=>captureFlightUpdateView(view),view);await page.waitForTimeout(500);
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/flight-updates-'+view+'-'+width+'.png')});
       }
       await page.evaluate(()=>restoreFlightUpdateFixture());
     }
+    require('./visual-preview.cjs');
     await featureWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
     // Real API smoke test covers both native transport and returned decoded schema.
     const live=await page.evaluate(async()=>{

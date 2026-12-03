@@ -50,3 +50,13 @@ macOS: стандартные кнопки остаются в родитель�
 Проверено 02.12.2026: 41 тест Node; 81 сценарий согласованности с iOS и сопутствующие Swift-проверки. Нативные macOS Intel и Windows: [CI](https://github.com/valerii-palch/FlightDeck/actions/runs/46831092288), RU/EN, 960×760 и 1400×900, четыре темы, новые формы и прежние P1-сценарии. Живой Windows-мост получил METAR и TAF для UUEE, ULLI, KJFK, EGLL. Fullscreen, восстановление оконных границ, maximize/minimize/close и программное масштабирование проверены.
 
 На локальном Apple Silicon тот же код собран для macOS 13+ и проверен в изолированном тестовом приложении: новые сценарии RU/EN, обе геометрии, четыре темы, обучение/P1 и нативные кнопки/fullscreen/minimize/restore/close прошли. Временная копия меняла только запуск тестового режима, путь к тестам и перенаправление вывода; обычная заставка в этом локальном прогоне пропущена, так как невидимое фоновое окно не давало ей анимироваться. Заставка прошла в CI. ARM-задания GitHub оставались в очереди; это не считается результатом проверки. Реальный DPI дисплея и ручные клики по системным кнопкам Windows на личном устройстве отдельно не подтверждены.
+
+## Desktop 0.6.3: monitoring values
+
+`journal.js` exposes pure `flightAirborneMinutes(f, now)`, `recordedPassengerCount(f)` and `transportedPassengers(rows)`. Values are derived; no journal fields or Supabase contract changed. Mobile can use the same test cases from `tests/monitoring.test.cjs`.
+
+Before departure, duration uses the saved schedule; after departure it requires ATD, after arrival ATD/ATA (or recorded legacy `actualMinutes`). Diversion legs are summed without ground waiting; incomplete completed-leg actuals give unknown duration.
+
+Passenger totals require saved completed status on the root or its continuation, not merely an arrival timestamp. Waiting diversions are excluded, explicit completion at an alternate counts once, and `continuation.originalId` suppresses legacy standalone copies of that leg. Independent root IDs remain separate flights. Optional `actualPax` takes precedence over saved `pax`, including zero; missing values never use aircraft capacity. No new fields are written.
+
+The flight creation form renders observation-only weather. TAF decoding, caching and other airport/flight views remain available. TOW/LW are omitted from creation loading; fuel-based weights remain in flight details.

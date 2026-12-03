@@ -746,7 +746,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     private func captureFlightUpdateViews(_ sizeIndex: Int, _ viewIndex: Int = 0) {
-        let views = ["home", "empty", "planner", "loading", "fuel", "fleet", "prompt", "weather"]
+        let views = ["home", "empty", "planner", "loading", "loading-a350", "loading-b777", "fuel", "fleet", "fleet-a350", "fleet-b777", "profile", "catalog", "prompt", "weather"]
         guard viewIndex < views.count else {
             webView.evaluateJavaScript("restoreFlightUpdateFixture()") { _, _ in self.verifyFlightUpdates(sizeIndex + 1) }
             return
