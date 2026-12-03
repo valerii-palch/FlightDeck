@@ -2,7 +2,7 @@
 async function verifyFlightUpdates(language='ru'){
  const check=(ok,message)=>{if(!ok)throw Error('Flight updates: '+message);};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
- const snapshot={data,cloudSession,journalOwner,page,tail,selected,explicitAircraft,queueCloudSync,request:aviationWeather.request,weatherCache:new Map(aviationWeather.cache),weatherRetry:new Map(aviationWeather.retry),weatherFailures:new Map(aviationWeather.failures),languages:window.flightDeckSystemLanguages};
+ const snapshot={query,airportFilter,regionFilter,airportCountryFilter,airportListPage,data,cloudSession,journalOwner,page,tail,selected,explicitAircraft,queueCloudSync,request:aviationWeather.request,weatherCache:new Map(aviationWeather.cache),weatherRetry:new Map(aviationWeather.retry),weatherFailures:new Map(aviationWeather.failures),languages:window.flightDeckSystemLanguages};
  queueCloudSync=()=>{};clearTimeout(cloudTimer);
  cloudSession={user:{id:'flight-updates-test',email:'virtual@example.test'},expiresAt:Date.now()+3600000};journalOwner='flight-updates-test';
  window.flightDeckSystemLanguages=[language];applyLanguage();
@@ -125,9 +125,9 @@ async function verifyFlightUpdates(language='ru'){
  check(parseFloat(getComputedStyle(weightsPanel).paddingLeft)>=14,'weight text has inset padding');
  check(weightRows.every(e=>Math.abs(e.getBoundingClientRect().height-weightRows[0].getBoundingClientRect().height)<1),'weight row heights match');
  data.airports[0].hubLevel=1;data.airports[1].hubLevel=2;data.airports.push({icao:'UNKL',iata:'KJA',hubLevel:2,cityRu:'Красноярск'});
- page='airports';render();check(!document.querySelector('.airport-list [data-weather-code]'),'catalog list has no weather requests');
+ query='';airportFilter='all';regionFilter='all';airportCountryFilter='RU';airportListPage=0;page='airports';render();check(!document.querySelector('.airport-list [data-weather-code]'),'catalog list has no weather requests');
  const hubs=[...document.querySelectorAll('.airport-list .hub-badge')].map(e=>e.getBoundingClientRect());
- check(hubs.length===3&&hubs.every(r=>Math.abs(r.left-hubs[0].left)<1&&Math.abs(r.width-hubs[0].width)<1),'hub badges share one column and width');
+ check(hubs.length===3&&hubs.every(r=>Math.abs(r.left-hubs[0].left)<1&&Math.abs(r.width-hubs[0].width)<1),'hub badges share one column and width '+JSON.stringify(hubs.map(r=>[r.left,r.width])));
  page='home';render();check(!document.querySelector('.weather-home .weather-stamp')&&!document.querySelector('.weather-home details'),'home weather is minimal');
  await aviationWeather.ensure(['UUEE','USPP'],true);updateWeatherPanels();
  check(document.querySelector('[data-weather-code] .weather-category')?.textContent==='VFR','actual conditions rendered');
@@ -136,6 +136,6 @@ async function verifyFlightUpdates(language='ru'){
  aviationWeather.request=async()=>{throw Error('offline fixture');};await aviationWeather.ensure(['UUEE'],true);updateWeatherPanels();
  check(byId('dialog').textContent.includes(tr('Нет обновления. Показан кеш.'))&&byId('dialog').textContent.includes('METAR UUEE'),'offline cache remains visible');
  window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));byId('dialog').close();requestNewFlight();}else if(view==='planner'){editFlight();fill(byId('editForm'));}else if(view.startsWith('loading')){editFlight();fill(byId('editForm'));const a=fleet[view==='loading-a350'?1:view==='loading-b777'?2:0];set(byId('editForm'),'tail',a.tail);byId('plannerNext').click();}else if(view==='profile'){page='pilot';render();}else if(view==='catalog'){page='airports';render();}else if(view.startsWith('fleet')){detailTail=fleet[view==='fleet-a350'?1:view==='fleet-b777'?2:0].tail;page='aircraft';render();document.querySelector('.aircraft-overview').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
- window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
+ window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();({query,airportFilter,regionFilter,airportCountryFilter,airportListPage}=snapshot);data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
  return 'PASS: new flight workflow, separate actuals, return, clear/draft, loading, weight guards, three facts, METAR/TAF and offline cache ('+language+')';
 }

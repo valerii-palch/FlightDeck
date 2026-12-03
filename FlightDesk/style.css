@@ -2126,3 +2126,8 @@ main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"
  .sidebar-fleet h2 { padding:0 8px 2px; }
  .sidebar-footer .app-credit { padding-top:4px; font-size:11px; }
 }
+
+main[data-page="home"] .flight-route-summary { padding:2px 0; row-gap:2px; }
+main[data-page="home"] .route-summary-endpoint .route-city { margin-top:4px; }
+main[data-page="home"] .route-summary-endpoint .route-local { margin-top:0; }
+main[data-page="home"] .dashboard-flight-meter { padding-block:6px; }

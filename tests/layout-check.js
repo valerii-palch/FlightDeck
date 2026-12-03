@@ -47,7 +47,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
    if(section==='home') {
     const workspace=byId('main').parentElement;
     check(workspace.scrollHeight<=workspace.clientHeight+1,'whole home fits '+extra.status+' '+workspace.scrollHeight+'/'+workspace.clientHeight);
-    for(const card of document.querySelectorAll('.dashboard-card'))check(card.scrollHeight<=card.clientHeight+1,'card content fits '+card.className+' '+extra.status);
+    for(const card of document.querySelectorAll('.dashboard-card'))check(card.scrollHeight<=card.clientHeight+1,'card content fits '+card.className+' '+extra.status+' '+card.scrollHeight+'/'+card.clientHeight);
 
     const styles=[...document.querySelectorAll('.dashboard-card')].map(e=>{const s=getComputedStyle(e);return [s.backgroundImage,s.backgroundColor,s.borderTopColor,s.backdropFilter].join('|');});
     check(new Set(styles).size===1,'matching dashboard surfaces '+theme);
