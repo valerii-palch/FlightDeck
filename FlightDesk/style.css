@@ -2138,3 +2138,6 @@ main[data-page="home"] .dashboard-flight-meter { padding-block:6px; }
  main[data-page="home"] .dashboard-grid > .dashboard-latest { padding:10px 12px; gap:5px; }
  main[data-page="home"] .dashboard-grid > .dashboard-card:not(.dashboard-latest) { padding:9px 11px; }
 }
+@media(max-width:1100px) {
+ .grid.two:has(.profile-stat-grid) { grid-template-columns:minmax(0,1fr); }
+}
