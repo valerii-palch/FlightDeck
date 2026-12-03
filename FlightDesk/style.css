@@ -2131,3 +2131,10 @@ main[data-page="home"] .flight-route-summary { padding:2px 0; row-gap:2px; }
 main[data-page="home"] .route-summary-endpoint .route-city { margin-top:4px; }
 main[data-page="home"] .route-summary-endpoint .route-local { margin-top:0; }
 main[data-page="home"] .dashboard-flight-meter { padding-block:6px; }
+@media(max-width:1100px) {
+ .airport-grid { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-height:740px) {
+ main[data-page="home"] .dashboard-grid > .dashboard-latest { padding:10px 12px; gap:5px; }
+ main[data-page="home"] .dashboard-grid > .dashboard-card:not(.dashboard-latest) { padding:9px 11px; }
+}
