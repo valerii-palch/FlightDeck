@@ -40,6 +40,18 @@ async function verifyFlightUpdates(language='ru'){
  const body=form.querySelector('.flight-editor-body'),loading=byId('planner-loading').getBoundingClientRect();
  check(body.scrollHeight<=body.clientHeight+1,'loading fits without scrolling '+body.scrollHeight+'/'+body.clientHeight);
  check(loading.bottom<=body.getBoundingClientRect().bottom+1,'loading stays inside editor body');
+ for(const a of fleet){
+  form.elements.tail.value=a.tail;form.elements.tail.dispatchEvent(new Event('change',{bubbles:true}));
+  const map=byId('plannerSeatMap'),seats=[...map.querySelectorAll('.cabin-seat')].map(e=>e.getBoundingClientRect());
+  check(seats.length===a.seats.reduce((n,v)=>n+v,0),'seat count '+a.short);
+  check(seats.every(r=>r.width>0&&r.top>=body.getBoundingClientRect().top&&r.bottom<=body.getBoundingClientRect().bottom),'all seats fit '+a.short);
+  for(let i=0;i<seats.length;i++)for(let j=i+1;j<seats.length;j++){
+   const x=seats[i],y=seats[j];check(Math.min(x.right,y.right)-Math.max(x.left,y.left)<.1||Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)<.1,'seats separate '+a.short+' '+i+'/'+j);
+  }
+ }
+ form.elements.tail.value=fleet[0].tail;form.elements.tail.dispatchEvent(new Event('change',{bubbles:true}));
+
+ set(form,'pax','10');set(form,'baggageKg','177');set(form,'cargoKg','33');
  byId('plannerNext').click();check(step()==='planner-review','review after completed timing/load');
  byId('plannerSave').click();
  check(data.flights.length===1&&!!byId('confirmReturnFlight'),'original saved before return prompt');
@@ -104,12 +116,18 @@ async function verifyFlightUpdates(language='ru'){
  check(document.querySelector('#main').textContent.includes(tr('Перевезено пассажиров')),'passenger total shown');
  detailTail=fleet[0].tail;page='aircraft';render();
  check(document.querySelectorAll('.aircraft-spec-group').length===6,'aircraft specs have six thematic groups');
+ const overview=document.querySelector('.aircraft-overview').getBoundingClientRect(),cabin=document.querySelector('.aircraft-cabin-panel').getBoundingClientRect(),firstSpec=document.querySelector('.aircraft-spec-group').getBoundingClientRect();
+ check(cabin.top>=overview.bottom&&(innerWidth>1100?cabin.top>=firstSpec.bottom:cabin.bottom<=firstSpec.top),'cabin is the second grid row');
+ if(innerWidth>1100)check(Math.abs(overview.top-firstSpec.top)<1&&Math.abs(overview.height-firstSpec.height)<1,'first grid row aligned');
  check(document.querySelector('.aircraft-specs-grid').textContent.includes('CFM56-5B3')&&document.querySelector('.aircraft-specs-grid').textContent.includes('SDE3FGHIRWY'),'engines and equipment retained');
  page='center';selected=completed.id;tail=completed.tail;render();
  const weightsPanel=document.querySelector('#main .weight-summary'),weightRows=[...weightsPanel.querySelectorAll('.strip')];
  check(parseFloat(getComputedStyle(weightsPanel).paddingLeft)>=14,'weight text has inset padding');
  check(weightRows.every(e=>Math.abs(e.getBoundingClientRect().height-weightRows[0].getBoundingClientRect().height)<1),'weight row heights match');
+ data.airports[0].hubLevel=1;data.airports[1].hubLevel=2;data.airports.push({icao:'UNKL',iata:'KJA',hubLevel:2,cityRu:'Красноярск'});
  page='airports';render();check(!document.querySelector('.airport-list [data-weather-code]'),'catalog list has no weather requests');
+ const hubs=[...document.querySelectorAll('.airport-list .hub-badge')].map(e=>e.getBoundingClientRect());
+ check(hubs.length===3&&hubs.every(r=>Math.abs(r.left-hubs[0].left)<1&&Math.abs(r.width-hubs[0].width)<1),'hub badges share one column and width');
  page='home';render();check(!document.querySelector('.weather-home .weather-stamp')&&!document.querySelector('.weather-home details'),'home weather is minimal');
  await aviationWeather.ensure(['UUEE','USPP'],true);updateWeatherPanels();
  check(document.querySelector('[data-weather-code] .weather-category')?.textContent==='VFR','actual conditions rendered');

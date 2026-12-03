@@ -36,7 +36,7 @@ test('passengers count completed root IDs, prefer actual count including zero, n
  assert.equal(passengers([{...done,actualPax:290}]),290);
  assert.equal(passengers([{...done,actualPax:0}]),0);
  assert.equal(passengers([{...done,pax:null}]),0);
- for(const status of ['Запланирован','Вылетел','Отменен'])assert.equal(passengers([flight({status})]),0);
+ for(const status of ['Запланирован','Вылетел','Отменен']){assert.equal(passengers([flight({status})]),0);assert.equal(passengers([{...done,status}]),0);}
  assert.equal(passengers([{...done,type:'Перегоночный',pax:0}]),0);
  assert.equal(passengers([{...done,demo:true}]),0);
  assert.equal(count({...done,pax:0}),0);
@@ -49,6 +49,7 @@ test('alternate waiting, explicit final alternate completion and linked continua
  const root={...waiting,continuation:{originalId:'leg-2',date:'2027-01-01',std:'02:00',sta:'04:00',status:'Выполнен',atd:'02:00',ata:'04:00',pax:298}};
  const standalone=flight({id:'leg-2',status:'Выполнен'});
  assert.equal(passengers([root,standalone]),298);
+ assert.equal(passengers([{...root,continuation:{...root.continuation,status:'Вылетел'}}]),0);
  assert.equal(passengers([{...root,continuation:{...root.continuation,status:'Запланирован',ata:''}}]),0);
  assert.equal(passengers([{...root,continuation:{...root.continuation,status:'Отменен'}}]),0);
  assert.equal(passengers([root,{...root,id:'other-root',continuation:{...root.continuation,originalId:'other-leg'}}]),596);

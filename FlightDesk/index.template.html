@@ -1104,7 +1104,7 @@ setInterval(()=>{
   dashTrack.setAttribute('aria-valuenow',progress);
   dashTrack.setAttribute('aria-valuetext',routeProgressLabel(current,progress));
   const elapsed=flightAirborneMinutes(current,now.getTime()),output=byId('dashboardAirborne');
-  if(output)output.textContent=elapsed===null?'—':duration(elapsed);
+  const label=elapsed===null?'—':duration(elapsed);if(output&&output.textContent!==label)output.textContent=label;
  }
 },1000);
 </script></body></html>

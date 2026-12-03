@@ -1986,7 +1986,7 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 /* 0.6.3 — shared radii and compact desktop layouts. */
 :root { --radius-card:20px; --radius-tile:14px; --radius-control:10px; --radius-dialog:24px; --radius-pill:999px; --surface-radius:var(--radius-card); --control-radius:var(--radius-control); }
 body :is(.panel,.metric,.welcome,.fleet-card,.tour-card) { border-radius:var(--radius-card); }
-body dialog { border-radius:var(--radius-dialog); }
+body dialog#dialog { border-radius:var(--radius-dialog); }
 body :is(input,select,textarea,.flight-select select),body button:not(.window-brand):not(.icon-button) { border-radius:var(--radius-control); }
 body :is(.aviation-weather,.route-detail,.flight-editor-section,.planner-utc,.aircraft-spec-tile,.profile-stat-tile,.planner-load-values>div,.dashboard-flight-details>div) { border-radius:var(--radius-tile); }
 body .flight-editor[data-planning] :is(button,input,select,textarea,.flight-select select) { border-radius:var(--radius-control); }
@@ -2057,12 +2057,12 @@ main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"
 /* The journal filter has a real, rounded surface matching the third tour outline. */
 .board-panel>.board-filters { padding:12px; margin-bottom:14px; border:1px solid var(--glass-border); border-radius:var(--radius-tile); background:var(--control-glass); }
 .planner-weather .weather-reserved:has([data-no-taf]),.planner-weather .weather-reserved[data-weather-observation-only] { grid-template-rows:80px minmax(22px,auto); }
-.flight-editor[data-planning][data-planning-step="2"] .flight-editor-body { min-height:0; grid-template-rows:minmax(0,1fr); overflow:hidden; padding:10px 14px; }
+.flight-editor[data-planning]:has(#planner-loading:not([hidden])) .flight-editor-body { min-height:0; grid-template-rows:minmax(0,1fr); overflow:hidden; padding:10px 14px; }
 .planner-loading-step,.planner-loading-grid { min-height:0; height:100%; }
 .planner-loading-grid { align-items:stretch; gap:10px; }
-.planner-load-content { min-height:0; gap:7px; grid-template-rows:48px 32px auto auto minmax(0,1fr); }
-.planner-load-content .planner-utc { padding:5px 8px; gap:0; }
-.planner-load-content .planner-utc strong { font-size:22px; }
+.planner-load-content { min-height:0; gap:7px; grid-template-rows:36px 32px auto auto minmax(0,1fr); }
+.planner-load-content .planner-utc { display:flex; justify-content:center; align-items:center; padding:4px 8px; gap:7px; }
+.planner-load-content .planner-utc strong { font-size:20px; }
 .planner-load-content .planner-utc span { font-size:11px; }
 .planner-load-content #plannerGenerate { min-height:32px; padding:4px 8px; }
 .flight-editor[data-planning] .planner-load-content > .flight-editor-section,.planner-load-content .planner-load { padding:9px 12px; }
@@ -2112,3 +2112,6 @@ main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"
  .flight-editor-header,.flight-editor-footer { padding-block:10px; }
  .flight-editor[data-planning] .planner-steps { padding-block:8px; }
 }
+
+.planner-load-content .planner-load-track { margin:8px 0 9px; }
+.planner-load-content .planner-load > strong { margin-top:4px; }

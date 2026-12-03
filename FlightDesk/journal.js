@@ -51,7 +51,7 @@ function transportedPassengers(rows){
   if(f.demo||!f.id||seen.has(f.id)||continuations.has(f.id))continue;
   seen.add(f.id);
   // An inbound alternate landing is not completion of the original flight.
-  if(journalStatus(f)!=='Выполнен'||!flown(f))continue;
+  if((isDiversion(f)?continuationLeg(f)?.status:f.status)!=='Выполнен')continue;
   const count=recordedPassengerCount(f);
   if(count!==null)total+=count;
  }
