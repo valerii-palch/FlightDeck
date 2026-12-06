@@ -493,7 +493,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try png.write(to: folder.appendingPathComponent(name + ".png"))
-                if name.hasPrefix("mac-flight-updates-") {
+                if name.hasPrefix("mac-flight-updates-") || name == "mac-intro-failure" || ["density-0-home", "density-1-home", "density-1-loading-b777", "density-0-planner"].contains(name) {
                     let size = NSSize(width: 720, height: 720 * image.size.height / image.size.width)
                     let preview = NSImage(size: size)
                     preview.lockFocus()
