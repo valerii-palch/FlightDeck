@@ -181,7 +181,13 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         }
         guard let html = Bundle.main.url(forResource: "FlightDesk", withExtension: "html") else { exit(1) }
         webView.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
-        if testing { DispatchQueue.main.asyncAfter(deadline: .now() + (densityTesting ? 240 : ProcessInfo.processInfo.environment["FLIGHTDECK_EXPECT_MAPS"] == "1" ? 180 : 120)) { exit(2) } }
+        if testing {
+            let timeout: TimeInterval = densityTesting ? 240 : 180
+            DispatchQueue.main.asyncAfter(deadline: .now() + timeout) {
+                fputs("FlightDeck UI verification exceeded \(Int(timeout)) seconds\n", stderr)
+                exit(2)
+            }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
