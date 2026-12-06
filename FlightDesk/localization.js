@@ -164,7 +164,8 @@ const english = {
  "Журнал изменился. Подтверди очистку снова.": "The logbook changed. Confirm clearing again.",
  "Данные изменились во время очистки. Проверь облачный конфликт.": "Data changed while clearing. Review the cloud conflict.",
 
- "Открыть карточку": "Open airport details",
+ "Открыть страницу аэропорта": "Open airport details",
+ "Настройки аэропорта": "Airport settings",
  "Карта аэропортов": "Airport map",
  "Схема салона": "Cabin layout",
  "Код рейса (ICAO)": "Flight code (ICAO)",

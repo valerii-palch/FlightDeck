@@ -392,7 +392,7 @@ async function testApplication() {
         await page.locator('[data-tile-airport=UUEE]').click();
         if(section==='airports'){
           await page.locator('#airportCardForm').waitFor();
-          await page.locator('#dialog [data-action=close]').first().click();
+          await page.locator('main[data-page=airport] .airport-back').click();
         }
       }
       console.log('PASS: live dark basemaps in the installed Windows application');
@@ -423,7 +423,7 @@ async function testApplication() {
     const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize);
     const bounds = await nativeWindow.evaluate(window => window.getBounds());
     const insets = [bounds.width - initialSize[0], bounds.height - initialSize[1]];
-    assert.deepEqual(initialSize, [Math.min(1280, workArea.width-insets[0]), Math.min(820, workArea.height-insets[1])]);
+    assert.deepEqual(initialSize, [Math.min(1200, workArea.width-insets[0]), Math.min(700, workArea.height-insets[1])]);
     assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
     assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), false);
     assert.equal(await nativeWindow.evaluate(window => window.isFullScreenable()), false);
@@ -477,7 +477,7 @@ async function testApplication() {
 async function reviewDesktopDensity(app,page) {
     await page.addScriptTag({content:await readFile(resolve(__dirname,'density-check.js'),'utf8')});
     const densityWindow=await app.browserWindow(page);
-    for(const [width,height,language] of [[1280,820,'ru'],[960,700,'en'],[800,600,'en']]) {
+    for(const [width,height,language] of [[1200,700,'ru'],[960,700,'en'],[800,600,'en']]) {
       await densityWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       await page.evaluate(language=>prepareDensityReview(language),language);
       const views=await page.evaluate(small=>small?['home','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);

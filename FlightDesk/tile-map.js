@@ -4,7 +4,7 @@ function tileMapPoint([lon,lat]){
  return [(lon+180)/360,.5-Math.asinh(Math.tan(angle))/(2*Math.PI)];
 }
 
-function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirport}){
+function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirport,viewport}){
  const locale=appLanguage()==='ru'?'ru_RU':'en_US';
  const locations=Object.fromEntries(Object.entries(points).map(([code,point])=>[code,tileMapPoint(point)]));
  const origin=routeProjection(Object.values(points).map(([lon,lat])=>({lon,lat}))).centerLon;
@@ -27,7 +27,7 @@ function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirpor
  const layer=tileHost.querySelector('.tile-map-layer'), pictures=tileHost.querySelector('.tile-map-pictures');
  const lines=tileHost.querySelector('.tile-map-routes'), pins=tileHost.querySelector('.tile-map-markers');
  const zoomControls=tileHost.querySelector('.tile-map-zoom');
- let x=centerX,y=centerY,z, gesture, ready=false, stopped=false, drawTimer, waitTimer, queueTimer, pending=[];
+ let x=viewport?.tiles?.x??centerX,y=viewport?.tiles?.y??centerY,z, gesture, ready=false, stopped=false, drawTimer, waitTimer, queueTimer, pending=[];
  const height=()=>tileHost.clientHeight||Math.round(fallback.getBoundingClientRect().height);
  const width=()=>ready?tileHost.clientWidth:Math.round(fallback.getBoundingClientRect().width);
  function initialZoom(){
@@ -54,7 +54,9 @@ function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirpor
   fallback.hidden=false;
  }
  function draw(){
-  if(stopped||!width()||!height())return;
+  if(stopped)return;
+  if(viewport&&Number.isFinite(z))viewport.tiles={x,y,z};
+  if(!width()||!height())return;
   const w=width(), h=height(), count=2**z, world=count*size;
   const left=x*world-w/2, top=y*world-h/2;
   const across=Math.floor(left/size), down=Math.max(0,Math.floor(top/size));
@@ -119,7 +121,7 @@ function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirpor
   marker.setAttribute('aria-label',marker.title);
   marker.classList.toggle('hub',!!hubLevel(airport(code)));
   if(hubLevel(airport(code)))marker.classList.add('hub-'+hubLevel(airport(code)));
-  marker.onclick=()=>onAirport(code);
+  marker.onclick=()=>onAirport(code,marker);
   markers.set(code,marker);pins.append(marker);
  }
  function setZoom(next){
@@ -170,6 +172,6 @@ function mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirpor
   close();
   status.textContent=tr('Яндекс Карты недоступны · встроенная карта');
  },9000);
- setZoom(initialZoom());
+ setZoom(viewport?.tiles?.z??initialZoom());
  return close;
 }

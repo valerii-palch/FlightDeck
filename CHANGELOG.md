@@ -1,5 +1,19 @@
 # История выпусков
 
+## v0.6.5
+
+- Аэропорты открываются на отдельных страницах с погодой, фото и настройками. При возврате каталог сохраняет поиск и место в списке.
+- Главная стала компактнее. Карточки выровнены по сетке и сохраняют размер по содержимому.
+- Обычное окно занимает меньше места и подстраивается под небольшие экраны. На Mac по-прежнему можно перейти в полноэкранный режим.
+- Утро, день, вечер и ночь стали контрастнее. Заставка запуска подстраивается под время суток и учитывает системную настройку уменьшения движения.
+
+### English
+
+- Airports open on dedicated pages with weather, photos and settings. Going back restores your search and position in the catalog.
+- Home is more compact. Cards align to the grid and size to fit their content.
+- The window takes up less space and adapts to smaller displays. Full screen is still available on Mac.
+- Morning, day, evening and night themes have more contrast. The startup screen follows the time of day and respects the system Reduce Motion setting.
+
 ## v0.6.4
 
 - Увеличены шрифты, улучшены отступы и расположение элементов на главной, в разделах приложения и диалогах.

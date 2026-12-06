@@ -46,7 +46,7 @@ function updateCloudIndicator(){
 }
 
 function cloudEditing(){
- return byId('dialog')?.open||document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
+ return byId('dialog')?.open||Boolean(byId('airportCardForm'))||document.activeElement?.matches('input, textarea, select, [contenteditable="true"]');
 }
 
 function queueCloudSync(delay=350){

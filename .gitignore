@@ -10,3 +10,7 @@ FlightDesk/seed.json
 
 FlightDesk/airport-worldwide.json
 FlightDesk/__pycache__/
+
+/AGENTS.md
+/FlightDeck-iOS/
+/tests/ui-artifacts/

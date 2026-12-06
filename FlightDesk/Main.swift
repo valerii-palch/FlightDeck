@@ -48,7 +48,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let toolbarInset: CGFloat = 16
     private var window: NSWindow!
     private var windowIsClosing = false
-    private var windowedContentSize = NSSize(width: 1280, height: 820)
+    private let preferredContentSize = NSSize(width: 1200, height: 700)
+    private var windowedContentSize = NSSize.zero
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
     private var draftProbe: DraftReloadProbe?
@@ -147,11 +148,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         webView.navigationDelegate = self
         webView.uiDelegate = self
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        if let screen = NSScreen.main {
-            let available = NSWindow.contentRect(forFrameRect: screen.visibleFrame, styleMask: style).size
-            windowedContentSize.width = min(windowedContentSize.width, available.width)
-            windowedContentSize.height = min(windowedContentSize.height, available.height)
-        }
+        windowedContentSize = fittedContentSize(on: NSScreen.main, style: style)
         window = NSWindow(contentRect: NSRect(origin: .zero, size: windowedContentSize),
                           styleMask: style, backing: .buffered, defer: false)
         window.delegate = self
@@ -363,12 +360,18 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     private var changingFullScreen = false
 
+    private func fittedContentSize(on screen: NSScreen?, style: NSWindow.StyleMask) -> NSSize {
+        guard let screen else { return preferredContentSize }
+        let available = NSWindow.contentRect(forFrameRect: screen.visibleFrame, styleMask: style).size
+        return NSSize(width: min(preferredContentSize.width, available.width),
+                      height: min(preferredContentSize.height, available.height))
+    }
+
     private func lockWindowedSize() {
         guard !windowIsClosing, let window, !changingFullScreen, !window.styleMask.contains(.fullScreen),
               let screen = window.screen ?? NSScreen.main else { return }
         let area = screen.visibleFrame
-        let available = NSWindow.contentRect(forFrameRect: area, styleMask: window.styleMask).size
-        windowedContentSize = NSSize(width: min(1280, available.width), height: min(820, available.height))
+        windowedContentSize = fittedContentSize(on: screen, style: window.styleMask)
         window.contentMinSize = .zero
         window.contentMaxSize = unconstrainedContentMaxSize
         var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: windowedContentSize))
@@ -457,7 +460,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         if viewIndex == 0 {
             window.contentMinSize = .zero
             window.contentMaxSize = unconstrainedContentMaxSize
-            window.setContentSize([NSSize(width: 1280, height: 820), NSSize(width: 960, height: 700), NSSize(width: 800, height: 600)][sizeIndex])
+            window.setContentSize([NSSize(width: 1200, height: 700), NSSize(width: 960, height: 700), NSSize(width: 800, height: 600)][sizeIndex])
         }
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/density-check.js"), encoding: .utf8)
@@ -959,8 +962,11 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           if (!getComputedStyle(pictures).filter.includes('invert')) throw new Error('Basemap is not dark');
           if (getComputedStyle(document.querySelector('.tile-map-credit')).filter!=='none') throw new Error('Map credit was altered');
           document.querySelector('[data-tile-airport="UUEE"]').click();
-          if (section==='airports' && !document.querySelector('#airportCardForm')) throw new Error('Airport marker did not open its card');
-          if (byId('dialog').open)byId('dialog').close();
+          if (section==='airports') {
+            if (!document.querySelector('main[data-page="airport"] #airportCardForm') || byId('dialog').open)
+              throw new Error('Airport marker did not open its page');
+            closeAirportPage();
+          }
         }
         return 'PASS: live dark basemaps and marker actions in the built macOS application';
         """, arguments: [:], in: nil, in: .page) { result in

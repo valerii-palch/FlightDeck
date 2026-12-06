@@ -418,8 +418,9 @@ async function fetchAirportPhoto(code){
   const page=(await response.json())?.query?.pages?.[0];
   if(!page?.pageimage||!wikimediaPhoto(page.thumbnail?.source))return;
   airportPhotos[code]={url:page.thumbnail.source,file:page.pageimage};
-  const target=byId('airportPhotoSlot');
-  if(target?.dataset.code===code)target.innerHTML=airportPhoto(airport(code));
+  const target=document.querySelector('[data-airport-photo="'+CSS.escape(code)+'"]');
+  const current=airport(code);
+  if(target&&current)target.innerHTML=airportPhoto(current);
  } catch {checkedAirportPhotos.delete(code);}
 }
 function wikimediaPhoto(url){
@@ -477,14 +478,14 @@ function airportPreview(a){
   <div class="airport-heading"><h2>${esc(airportCity(icao))}</h2><p>${esc(airportName(icao))}</p>
   ${appLanguage()==='ru'&&info.nameEn?`<p class="muted" lang="en">${esc(info.nameEn)}</p>`:''}</div>
   ${weatherPanel(icao,{full:true})}
-  <div id="airportPhotoSlot" data-code="${esc(icao)}">${airportPhoto(a)}</div>
+  <div id="airportPhotoSlot" data-airport-photo="${esc(icao)}">${airportPhoto(a)}</div>
   <dl class="airport-preview-details">${dataRows.map(([label,value])=>`<div><dt>${tr(label)}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>
-  <div class="controls"><button class="primary" data-airport-card="${esc(icao)}">${tr('Открыть карточку')}</button></div>
+  <div class="controls"><button class="primary" data-airport-card="${esc(icao)}">${tr('Открыть страницу аэропорта')}</button></div>
  </section>`;
 }
 window.addEventListener('languagechange',()=>{
  applyLanguage();
- if(byId('dialog').open) return;
+ if(byId('dialog').open||page==='airport') return;
  render();
 });
 let mapCleanup, renderedPage, departingPage, pageMotion;
@@ -508,7 +509,7 @@ function renderSidebar(){
   ).join('')+'</nav><section class="sidebar-fleet" aria-label="'+tr('Флот')+'"></section><footer class="sidebar-footer"></footer>';
  }
  for(const button of byId('sidebarPages').children){
-  const selected=button.dataset.page===(page==='aircraft'?'fleet':page);
+  const selected=button.dataset.page===(page==='aircraft'?'fleet':page==='airport'?'airports':page);
   if(selected)button.setAttribute('aria-current','page');
   else button.removeAttribute('aria-current');
  }
@@ -571,6 +572,15 @@ function renderDesktopControls(){
 }
 function render() {
  renderDesktopControls();
+ if(page==='airport'&&(!airportDetail||airportDetail.owner!==editingOwner()||!airport(airportDetail.code))){
+  page=airportDetail?.origin||'home';
+ }
+ if(page!=='airport')airportDetail=null;
+ if(page!=='airport'&&page!=='airports'){
+  delete catalogMapViewport.tiles;
+  delete catalogMapViewport.frame;
+ }
+ if(page==='airport'&&renderedPage==='airport'&&byId('airportCardForm'))return;
  mapCleanup?.();
  const gated=!cloudSession;
  const shell=document.querySelector('.shell');
@@ -580,8 +590,9 @@ function render() {
  byId('accessGate').replaceChildren();
  const pageChanged=renderedPage!==page;
  const main=byId('main'), workspace=main.parentElement;
- const pageDistance=pageChanged?preparePageMotion(main,workspace):0;
- if(pageChanged)shell.dataset.tone=page==='aircraft'?'fleet':page;
+ const pageDistance=pageChanged&&page!=='airport'&&renderedPage!=='airport'?preparePageMotion(main,workspace):0;
+ if(pageChanged&&!pageDistance){pageMotion?.cancel();departingPage?.remove();departingPage=null;}
+ if(pageChanged)shell.dataset.tone=page==='aircraft'?'fleet':page==='airport'?'airports':page;
  renderedPage=page;
  const fullscreenLabel=tr('Полноэкранный режим');
  byId('windowControls').innerHTML='<div class="window-buttons">'+
@@ -591,8 +602,8 @@ function render() {
 
  renderSidebar();
  main.dataset.page = page;
- main.innerHTML=(page==='home'?'':'<header class="top section-heading"><h1>'+(page==='aircraft'?detailTail:tr(pages.find(p=>p[0]===page)[1]))+'</h1></header>')+
- completionUndoBanner()+({home,center,fleet:fleetPage,aircraft:aircraftPage,airports:airportsPage,journal,pilot}[page])();
+ main.innerHTML=(['home','airport'].includes(page)?'':'<header class="top section-heading"><h1>'+(page==='aircraft'?detailTail:tr(pages.find(p=>p[0]===page)[1]))+'</h1></header>')+
+ completionUndoBanner()+({home,center,fleet:fleetPage,aircraft:aircraftPage,airports:airportsPage,airport:airportPage,journal,pilot}[page])();
  if(pageChanged){
   main.classList.remove('page-enter');
   workspace.scrollTop=0;
@@ -606,6 +617,7 @@ function render() {
   ],{duration:360,easing:'cubic-bezier(.22,.74,.25,1)'});
   else if(!tourRoot&&!departingPage)main.classList.add('page-enter');
  }
+ if(page==='airport')bindAirportPage();
  if(page==='pilot')bindCloudProfile();
  if(page==='home')bindActivityChart();
  if(page==='airports'&&airport(airportCode)&&!airportPhotos[airportCode])fetchAirportPhoto(airportCode);
@@ -620,7 +632,7 @@ function openDialog(html, layout = '', anchor = null) {
  d.innerHTML=html;
  d.dataset.layout=layout;
  mountWeatherPanels();
- const title={flight:'flightEditorTitle',settings:'settingsTitle',airport:'airportCardTitle',update:'updateTitle','photo-crop':'photoCropTitle'}[layout];
+ const title={flight:'flightEditorTitle',settings:'settingsTitle',update:'updateTitle','photo-crop':'photoCropTitle'}[layout];
  if(title)d.setAttribute('aria-labelledby',title);
  else d.removeAttribute('aria-labelledby');
  if(!d.open) d.showModal();
@@ -943,7 +955,7 @@ function pickTail(value) {
 }
 document.addEventListener('click',e=>{
  const pin=e.target.closest('[data-catalog-pin]');
- if(pin){openAirportCard(pin.dataset.catalogPin);return;}
+ if(pin){openAirportCard(pin.dataset.catalogPin,pin);return;}
  const marker=e.target.closest('[data-map-airport]');
  if(marker){selectMapAirport(marker.dataset.mapAirport);return;}
  const b=e.target.closest('button');
@@ -968,7 +980,8 @@ document.addEventListener('click',e=>{
   if(!airportPhotos[airportCode])fetchAirportPhoto(airportCode);
   document.querySelector('[data-airport="'+CSS.escape(airportCode)+'"]')?.focus();
  }
- if(d.airportCard)openAirportCard(d.airportCard);
+ if(d.airportCard)openAirportCard(d.airportCard,b);
+ if(d.action==='airport-back')closeAirportPage();
  if(d.flight){const f=summaryFlights().find(f=>f.id===d.flight);if(f){explicitAircraft=true;tail=f.tail;selected=f.id;page='center';render();if(Object.hasOwn(d,'showContinuation'))byId('continuationPanel')?.focus();}}
  if(d.nextFlight)advanceFlight(d.nextFlight);
  if(d.nextStage)advanceStage(d.nextStage);
@@ -1017,8 +1030,9 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{
  if(isWindowsDesktop&&e.key==='F11'){e.preventDefault();return;}
+ if(page==='airport'&&e.key==='Escape'&&!byId('dialog').open&&!e.defaultPrevented){e.preventDefault();closeAirportPage();return;}
  const pin=e.target.closest('[data-catalog-pin]');
- if(pin&&['Enter',' '].includes(e.key)){e.preventDefault();openAirportCard(pin.dataset.catalogPin);return;}
+ if(pin&&['Enter',' '].includes(e.key)){e.preventDefault();openAirportCard(pin.dataset.catalogPin,pin);return;}
  if (!e.target.closest('.fleet-carousel') || !['ArrowLeft','ArrowRight'].includes(e.key)) return;
  const direction = e.key==='ArrowLeft'?'previous':'next';
  e.preventDefault();

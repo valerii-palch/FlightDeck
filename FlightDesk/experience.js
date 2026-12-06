@@ -57,43 +57,86 @@ function airportSceneryDetails(airport) {
   '</div></details>';
 }
 
-function openAirportCard(code){
- const a=airport(code);
- if(!a)return;
- const flags=[['scenery','Сценарий аэропорта'],['gsx','Профиль GSX'],['python','Расширение Python']];
- const parking=[['narrow','Стоянки Airbus A321'],['wide','Стоянки Airbus A350 и Boeing 777']];
- openDialog(`<header class="row"><h2 id="airportCardTitle" tabindex="-1" autofocus>${esc(airportCity(code))} · ${esc(code)}</h2>
-  <button type="button" data-action="close" class="icon-button" aria-label="${tr('Закрыть')}">${toolbarIcon('close')}</button></header>
- <p class="muted">${esc(airportName(code))}</p>${weatherPanel(code,{full:true})}
- <form id="airportCardForm" class="editor stack">
-  <label>${tr('Статус хаба')}<select name="hubLevel">${[[0,'Не является хабом'],[1,'Хаб первого уровня'],[2,'Хаб второго уровня']].map(([level,label])=>option(String(level),tr(label),String(hubLevel(a)))).join('')}</select></label>
-  <label>${tr('Код IATA')}<input value="${esc(airportIata(code))}" placeholder="—" readonly></label>
-  ${flags.map(([key,label])=>`<label class="switch-row"><span><strong>${tr(label)}</strong></span>
-   <input type="checkbox" role="switch" name="${key}"${a[key]?' checked':''}><span class="switch-track" aria-hidden="true"></span></label>`).join('')}
-  ${parking.map(([key,label])=>`<label>${tr(label)}<textarea name="${key}" rows="2" placeholder="${tr('Номера стоянок, через запятую')}">${esc(a.stands?.[key])}</textarea></label>`).join('')}
-  ${airportSceneryDetails(a)}
-  <div class="controls"><button type="submit" class="primary">${tr('Сохранить')}</button><button type="button" data-action="close">${tr('Отмена')}</button></div>
- </form>`,'airport');
+const airportFlags=[['scenery','Сценарий аэропорта'],['gsx','Профиль GSX'],['python','Расширение Python']];
+const airportParking=[['narrow','Стоянки Airbus A321'],['wide','Стоянки Airbus A350 и Boeing 777']];
+let airportDetail;
+
+function openAirportCard(code, source=document.activeElement){
+ if(!airport(code)||!editingOwner()||page==='airport')return;
+ const main=byId('main');
+ const sourceAttribute=['data-airport-card','data-catalog-pin','data-tile-airport'].find(name=>source?.hasAttribute?.(name));
+ const selector=sourceAttribute?'['+sourceAttribute+'="'+CSS.escape(source.getAttribute(sourceAttribute))+'"]':'';
+ airportDetail={code,owner:editingOwner(),origin:page,scroll:main.parentElement.scrollTop,
+  weatherOpen:main.querySelector('.airport-preview .weather-details')?.open,selector};
+ page='airport';render();
+ byId('airportPageTitle')?.focus({preventScroll:true});
+}
+
+function closeAirportPage(){
+ const detail=airportDetail;
+ if(!detail)return;
+ page=detail.origin;
+ airportDetail=null;
+ render();
+ const main=byId('main');
+ const weather=main.querySelector('.airport-preview .weather-details');
+ if(weather&&detail.weatherOpen)weather.open=true;
+ main.parentElement.scrollTop=detail.scroll;
+ const anchor=(detail.selector&&main.querySelector(detail.selector))||main.querySelector('#airportSearch, h1');
+ if(anchor){
+  if(anchor.matches('h1'))anchor.tabIndex=-1;
+  anchor.focus({preventScroll:true});
+ }
+}
+
+function airportPage(){
+ const {code}=airportDetail;
+ const a=airport(code), info=airportInfo(code);
+ return `<div class="airport-page">
+ <button class="airport-back" type="button" data-action="airport-back"><span aria-hidden="true">←</span> ${tr('Назад')}</button>
+ <header class="panel airport-page-hero">
+  <div class="airport-codes">${codeLabel(code)}${hubBadge(a)}</div>
+  <h1 id="airportPageTitle" tabindex="-1">${esc(airportCity(code))}</h1>
+  <p>${esc(airportName(code))}</p>
+  ${appLanguage()==='ru'&&info.nameEn?`<p class="muted" lang="en">${esc(info.nameEn)}</p>`:''}
+  <p class="muted">${[catalogCountry(a)&&catalogCountryName(catalogCountry(a)),info.timezone].filter(Boolean).map(esc).join(' · ')}</p>
+ </header>
+ <div class="airport-page-grid">
+  <section class="stack airport-page-overview" aria-label="${tr('Подробная информация')}">
+   ${weatherPanel(code,{full:true})}
+   <div class="panel" data-airport-photo="${esc(code)}">${airportPhoto(a)}</div>
+  </section>
+  <form id="airportCardForm" class="panel editor airport-page-form">
+   <h2>${tr('Настройки аэропорта')}</h2>
+   <div class="airport-page-fields">
+    <label>${tr('Статус хаба')}<select name="hubLevel">${[[0,'Не является хабом'],[1,'Хаб первого уровня'],[2,'Хаб второго уровня']].map(([level,label])=>option(String(level),tr(label),String(hubLevel(a)))).join('')}</select></label>
+    <label>${tr('Код IATA')}<input value="${esc(airportIata(code))}" placeholder="—" readonly></label>
+   </div>
+   <div class="airport-page-flags">${airportFlags.map(([key,label])=>`<label class="switch-row"><span><strong>${tr(label)}</strong></span>
+    <input type="checkbox" role="switch" name="${key}"${a[key]?' checked':''}><span class="switch-track" aria-hidden="true"></span></label>`).join('')}</div>
+   ${airportParking.map(([key,label])=>`<label>${tr(label)}<textarea name="${key}" rows="2" placeholder="${tr('Номера стоянок, через запятую')}">${esc(a.stands?.[key])}</textarea></label>`).join('')}
+   ${airportSceneryDetails(a)}
+   <div class="controls"><button type="submit" class="primary">${tr('Сохранить')}</button><button type="button" data-action="airport-back">${tr('Отмена')}</button></div>
+  </form>
+ </div></div>`;
+}
+
+function bindAirportPage(){
  const form=byId('airportCardForm');
+ const {code,owner}=airportDetail;
  form.onsubmit=event=>{
   event.preventDefault();
   const current=airport(code);
-  if(!current){byId('dialog').close();return;}
+  if(!current||!owner||editingOwner()!==owner){closeAirportPage();return;}
   current.hubLevel=Number(form.elements.hubLevel.value)||0;
-  for(const [key] of flags)current[key]=form.elements[key].checked;
+  for(const [key] of airportFlags)current[key]=form.elements[key].checked;
   current.stands??={};
-  for(const [key] of parking)current.stands[key]=form.elements[key].value.trim();
+  for(const [key] of airportParking)current.stands[key]=form.elements[key].value.trim();
   for(const [key] of sceneryFields)current[key]=form.elements[key].value.trim();
   save();
-  byId('dialog').close();
-  if(page==='airports'){
-   airportCode=code;
-   airportCountryFilter=catalogCountry(current);
-   query='';airportFilter='all';regionFilter='all';
-   airportListPage=Math.max(0,Math.floor(filteredAirports().findIndex(item=>item.icao===code)/airportPageSize));
-   render();
-  }
+  closeAirportPage();
  };
+ if(!airportPhotos[code])fetchAirportPhoto(code);
 }
 
 function addAirport(options={}) {
@@ -370,14 +413,15 @@ function initializeYandexFrame(payload) {
  };
  const startV3=async()=>{
   await ymaps3.ready;
-  const {YMap,YMapDefaultSchemeLayer,YMapDefaultFeaturesLayer,YMapFeature,YMapMarker}=ymaps3;
+  const {YMap,YMapDefaultSchemeLayer,YMapDefaultFeaturesLayer,YMapFeature,YMapMarker,YMapListener}=ymaps3;
   const coordinates=Object.values(payload.points);
   const longitudes=coordinates.map(p=>p[0]),latitudes=coordinates.map(p=>p[1]);
   const bounds=[[Math.min(...longitudes),Math.max(...latitudes)],[Math.max(...longitudes),Math.min(...latitudes)]];
   const map=new YMap(document.getElementById('map'),{
-   location:coordinates.length===1?{center:coordinates[0],zoom:8}:{bounds},
+   location:payload.viewport||(coordinates.length===1?{center:coordinates[0],zoom:8}:{bounds}),
    margin:[35,40,40,45],theme:'dark',mode:'vector'
   });
+  const reportViewport=()=>send({center:map.center,zoom:map.zoom});
   const color=(tags,value)=>({tags:{all:[tags]},elements:'geometry.fill',stylers:[{color:value}]});
   const scheme=[color('water','#101822'),color('landscape','#23344a'),
    {tags:{any:['poi','transit_location']},elements:'label',stylers:[{visibility:'off'}]}];
@@ -389,8 +433,18 @@ function initializeYandexFrame(payload) {
    const marker=document.createElement('button');
    marker.type='button';marker.className='airport-dot '+(payload.hubs?.[code]?'hub hub-'+payload.hubs[code]:'');
    marker.title=code;marker.setAttribute('aria-label',code);
-   marker.onclick=()=>send({airport:code});
+   marker.onclick=()=>{
+    if(payload.catalog)reportViewport();
+    send({airport:code});
+   };
    map.addChild(new YMapMarker({coordinates},marker));
+  }
+  if(payload.catalog){
+   let reportTimer;
+   map.addChild(new YMapListener({onUpdate:()=>{
+    clearTimeout(reportTimer);
+    reportTimer=setTimeout(reportViewport,120);
+   }}));
   }
   select(center=>map.update({location:{center,duration:300}}));
   wireZoom(step=>map.update({location:{zoom:Math.max(1,Math.min(20,map.zoom+step)),duration:180}}));
@@ -413,7 +467,12 @@ function initializeYandexFrame(payload) {
   for(const path of payload.paths) map.geoObjects.add(new ymaps.Polyline(path.map(code=>toV2(payload.points[code])),{},
    {strokeColor:'#3785d8',strokeOpacity:.8,strokeWidth:2,geodesic:true}));
   const bounds=map.geoObjects.getBounds();
-  if(bounds) map.setBounds(bounds,{checkZoomRange:true,zoomMargin:40});
+  if(payload.viewport)map.setCenter(toV2(payload.viewport.center),Math.round(payload.viewport.zoom));
+  else if(bounds)map.setBounds(bounds,{checkZoomRange:true,zoomMargin:40});
+  if(payload.catalog)map.events.add('boundschange',()=>{
+   const [lat,lon]=map.getCenter();
+   send({center:[lon,lat],zoom:map.getZoom()});
+  });
   select(point=>map.panTo(toV2(point)));
   wireZoom(step=>map.setZoom(Math.max(1,Math.min(19,map.getZoom()+step))));
   send('fd-map-ready');
@@ -428,6 +487,7 @@ function initializeYandexFrame(payload) {
  document.head.append(script);
 }
 
+const catalogMapViewport={};
 function mountYandexMap() {
  const target=byId('onlineMap');
  if(!target||(!tilesKey&&!mapsKey)) return;
@@ -443,8 +503,8 @@ function mountYandexMap() {
  }));
  const paths=routes.map(r=>r.codes);
  const curves=paths.map(path=>greatCircle(...path.map(airportInfo)).map(({lon,lat})=>[lon,lat]));
- const onAirport=code=>catalog?openAirportCard(code):selectMapAirport(code,false);
- if(tilesKey)return mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirport});
+ const onAirport=(code,source)=>catalog?openAirportCard(code,source):selectMapAirport(code,false);
+ if(tilesKey)return mountYandexTiles(target,fallback,status,{points,curves,catalog,onAirport,viewport:catalog?catalogMapViewport:null});
  let frame,timer,version;
  const message=e=>{
   if(e.source!==frame?.contentWindow) return;
@@ -454,6 +514,10 @@ function mountYandexMap() {
    fallback.setAttribute('hidden','');
    status.textContent=tr("Яндекс Карты");
   } else if(e.data==='fd-map-failed') retry();
+  else if(catalog&&Array.isArray(e.data?.center)&&e.data.center.length===2&&
+          e.data.center.every(Number.isFinite)&&Number.isFinite(e.data.zoom)){
+   catalogMapViewport.frame={center:e.data.center,zoom:e.data.zoom};
+  }
   else if(typeof e.data?.airport==='string'&&codes.includes(e.data.airport))onAirport(e.data.airport);
  };
  function clearFrame(){
@@ -468,7 +532,7 @@ function mountYandexMap() {
  }
  function load(attempt){
   version=attempt;
-  const payload=JSON.stringify({points,paths,curves,hubs:Object.fromEntries(codes.map(code=>[code,hubLevel(airport(code))])),key:mapsKey,version,catalog,locale:appLanguage()==='ru'?'ru_RU':'en_US'}).replace(/</g,'\\u003c');
+  const payload=JSON.stringify({points,paths,curves,hubs:Object.fromEntries(codes.map(code=>[code,hubLevel(airport(code))])),key:mapsKey,version,catalog,viewport:catalog?catalogMapViewport.frame:null,locale:appLanguage()==='ru'?'ru_RU':'en_US'}).replace(/</g,'\\u003c');
   const colors='#101822;color:#e3f1ff';
   const computed=getComputedStyle(document.body);
   const accent=computed.getPropertyValue('--accent-chip').trim()||'#434e82';

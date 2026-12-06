@@ -9,7 +9,7 @@ async function verifyStartupAnimation(){
  await wait(180);
  const next=getComputedStyle(splash,'::before');
  if(motion){if(next.animationName!=='none')throw Error('Reduced motion is ignored');}
- else if(next.animationName!=='splash-ambient'||next.transform===transform)throw Error('Startup gradient does not animate');
+ else if(next.animationName!=='splash-light'||next.transform===transform)throw Error('Startup gradient does not animate');
  return 'PASS: visible startup gradient, animation and motion preference';
 }
 async function verifyStartupCompletion(){
@@ -21,7 +21,7 @@ async function verifyStartupCompletion(){
   if(!(opacity>0&&opacity<1))throw Error('Startup has no fade transition');
  }
  await wait(520);
- if(getComputedStyle(splash).visibility!=='hidden'||byId('accessGate').inert)throw Error('Startup blocks the application');
+ if(getComputedStyle(splash,'::before').animationName!=='none'||getComputedStyle(splash).visibility!=='hidden'||byId('accessGate').inert)throw Error('Startup blocks the application');
  return 'PASS: smooth startup fade and accessible application';
 }
 async function verifyIntroExperience(captureStep=0,language='ru'){

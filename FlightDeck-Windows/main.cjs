@@ -66,14 +66,15 @@ function openExternalLink(url, window) {
 
 async function createWindow() {
   nativeTheme.themeSource = 'dark';
+  const preferredContentSize = { width: 1200, height: 700 };
   const area = screen.getPrimaryDisplay().workArea;
   const window = new BrowserWindow({
     title: 'FlightDeck',
     frame: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: {color:'#090d16',symbolColor:'#d2e3fa',height:56},
-    width: Math.min(1280, area.width),
-    height: Math.min(820, area.height),
+    width: Math.min(preferredContentSize.width, area.width),
+    height: Math.min(preferredContentSize.height, area.height),
     resizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -88,14 +89,14 @@ async function createWindow() {
     if (window.isDestroyed()) return;
     const area = screen.getDisplayMatching(window.getBounds()).workArea;
     const bounds = window.getBounds(), [cw, ch] = window.getContentSize();
-    const width = Math.min(1280 + bounds.width - cw, area.width);
-    const height = Math.min(820 + bounds.height - ch, area.height);
+    const width = Math.min(preferredContentSize.width + bounds.width - cw, area.width);
+    const height = Math.min(preferredContentSize.height + bounds.height - ch, area.height);
     const x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - width));
     const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
     if (bounds.width !== width || bounds.height !== height || bounds.x !== x || bounds.y !== y) window.setBounds({width, height, x, y});
   };
-  fitWindow();
   window.center();
+  fitWindow();
   screen.on('display-metrics-changed', fitWindow);
   screen.on('display-removed', fitWindow);
   window.on('moved', fitWindow);
