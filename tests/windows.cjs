@@ -26,6 +26,12 @@ async function testApplication() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('https://**/*', route => route.abort());
+    if(process.argv.includes('--ui-density-test')) {
+      await mkdir(resolve(__dirname,'ui-artifacts'),{recursive:true});
+      await reviewDesktopDensity(app,page);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     const introScript=await readFile(resolve(__dirname,'intro-check.js'),'utf8');
     await mkdir(resolve(__dirname,'ui-artifacts'),{recursive:true});
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -460,11 +466,28 @@ async function testApplication() {
     assert.equal(await restarted.locator('#editForm [name=baggageKg]').inputValue(),'140');
     assert.equal(await restarted.locator('#editForm [name=cargoKg]').inputValue(),'14');
     console.log('PASS: Windows application restart preserves draft, owner, prompt, values and last step');
+
     console.log('PASS: Windows startup, settings, profile, flight planning, journal, release notes, and native window actions');
   } finally {
     await Promise.race([app?.close(),new Promise(resolve=>setTimeout(resolve,10000))]);
     await rm(profile, { recursive: true, force: true, maxRetries: 5 }).catch(()=>{});
   }
+}
+
+async function reviewDesktopDensity(app,page) {
+    await page.addScriptTag({content:await readFile(resolve(__dirname,'density-check.js'),'utf8')});
+    const densityWindow=await app.browserWindow(page);
+    for(const [width,height,language] of [[1280,820,'ru'],[960,700,'en'],[800,600,'en']]) {
+      await densityWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
+      await page.evaluate(language=>prepareDensityReview(language),language);
+      const views=await page.evaluate(small=>small?['home','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);
+      for(const view of views) {
+        const result=await page.evaluate(view=>densityView(view),view);
+        assert.deepEqual(result.failures,[],JSON.stringify(result));
+        await page.screenshot({path:resolve(__dirname,'ui-artifacts/density-windows-'+width+'-'+view+'.png')});
+      }
+      console.log('PASS: all density review screens at '+width+'×'+height+' ('+language+')');
+    }
 }
 
 async function waitFor(condition) {

@@ -1,5 +1,5 @@
 // Native WebKit/Electron UI review. Synthetic account only; never attaches a real session.
-const densityViews=['home','center','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal'];
+const densityViews=['home','center','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
 function prepareDensityReview(language='ru') {
  queueCloudSync=()=>{};clearTimeout(cloudTimer);cloudBusy=false;
  cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};journalOwner='density-review';
@@ -32,6 +32,10 @@ async function densityView(name) {
  else if(name==='airport-form')addAirport();
  else if(name==='pilot-achievements'){page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});}
  else if(name==='center-stages'){page='center';render();document.querySelector('.flight-danger').scrollIntoView({block:'end'});}
+ else if(name==='feedback')openFeedback();
+ else if(name==='return-prompt')offerReturnFlight(densityFlight);
+ else if(name==='continuation'){const f={...densityFlight,status:'Уход на запасной',diversionAirport:'USPP'};data.flights=[f];editContinuation(f);}
+ else if(name==='continuation-actual'){const f={...densityFlight,status:'Уход на запасной',diversionAirport:'USPP',continuation:{date:densityFlight.date,std:'20:00',sta:'22:00',atd:'20:05',dep:'USPP',arr:'UUEE',status:'Вылетел'}};data.flights=[f];editContinuation(f);}
  else if(name==='profile-name')editProfileName();
  else if(name==='photo-crop'){const img=new Image();img.src=brandImage;await img.decode();editProfileCrop(img,profilePhotoOwner());}
  else if(name==='settings')editSettings();
@@ -72,6 +76,7 @@ function densityGeometry(name){
   for(const e of document.querySelectorAll('.dashboard-card'))if(e.scrollHeight>e.clientHeight+1)failures.push('card overflow '+e.className);
  }
  if(name.startsWith('loading')){const e=formBody();if(innerHeight>=620&&e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
+ const main=byId('main');if(main&&main.scrollWidth>main.clientWidth+1)failures.push('main horizontal overflow '+main.scrollWidth+'/'+main.clientWidth);
  if(name==='calendar'&&!calendarPopup?.open)failures.push('calendar missing');
  const buttons=[...document.querySelectorAll('dialog[open] button')].filter(visible);
  return {name,size:[innerWidth,innerHeight],failures,buttons:buttons.length,bodyFont:getComputedStyle(document.body).fontSize,blocks:name.startsWith('home')?[...document.querySelector('.dashboard-latest').children].map(e=>[e.className,e.getBoundingClientRect().height,getComputedStyle(e).marginTop,getComputedStyle(e).marginBottom]):undefined};

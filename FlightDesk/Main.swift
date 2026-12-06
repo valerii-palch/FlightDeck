@@ -181,7 +181,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         }
         guard let html = Bundle.main.url(forResource: "FlightDesk", withExtension: "html") else { exit(1) }
         webView.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
-        if testing { DispatchQueue.main.asyncAfter(deadline: .now() + (ProcessInfo.processInfo.environment["FLIGHTDECK_EXPECT_MAPS"] == "1" ? 180 : 120)) { exit(2) } }
+        if testing { DispatchQueue.main.asyncAfter(deadline: .now() + (densityTesting ? 240 : ProcessInfo.processInfo.environment["FLIGHTDECK_EXPECT_MAPS"] == "1" ? 180 : 120)) { exit(2) } }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -437,8 +437,9 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
     private func reviewDensity(_ sizeIndex: Int = 0, _ viewIndex: Int = 0) {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let views = ["home","center","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","suite"]
-        if sizeIndex == 2 {
+        let fullViews = ["home","center","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
+        let views = sizeIndex < 2 ? fullViews : ["home","planner","loading","loading-a350","loading-b777","settings","login","theme-morning","theme-day","theme-evening","theme-night"]
+        if sizeIndex == 3 {
             lockWindowedSize()
             densityNativeFrame = window.frame
             webView.evaluateJavaScript("if(tourRoot)finishTour();if(byId('dialog').open)byId('dialog').close();closeCalendar();prepareDensityReview('ru');") { _, _ in
@@ -450,7 +451,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         if viewIndex == 0 {
             window.contentMinSize = .zero
             window.contentMaxSize = unconstrainedContentMaxSize
-            window.setContentSize(NSSize(width: sizeIndex == 0 ? 1280 : 960, height: sizeIndex == 0 ? 820 : 700))
+            window.setContentSize([NSSize(width: 1280, height: 820), NSSize(width: 960, height: 700), NSSize(width: 800, height: 600)][sizeIndex])
         }
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/density-check.js"), encoding: .utf8)
@@ -475,6 +476,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         densityLog("NATIVE fullscreen restored=\(restored) fixed=\(fixed) zoom=\(windowShouldZoom(window, toFrame: .zero))")
         window.performMiniaturize(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if !self.window.isMiniaturized { self.densityFailed = true }
             self.densityLog("NATIVE minimized=\(self.window.isMiniaturized)")
             self.window.deminiaturize(nil)
             self.captureTestSnapshot("density-mac-restored") { self.window.performClose(nil); exit(restored && fixed && !self.densityFailed ? 0 : 1) }

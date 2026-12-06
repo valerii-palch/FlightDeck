@@ -22,16 +22,23 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Build and exercise the native WebKit application
+      - name: Build the native WebKit application
+        id: build
         run: |
           python3 FlightDesk/build-web.py
           bash FlightDesk/build-mac.sh
-          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --self-test
+      - name: Exercise the native WebKit application
+        run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --self-test
+      - name: Review WebKit screens and fixed window
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --ui-density-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: desktop-ui-${{ matrix.runner }}
-          path: tests/ui-artifacts/*.png
+          path: |
+            tests/ui-artifacts/*.png
+            tests/ui-artifacts/density-results.jsonl
   windows:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -43,12 +50,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run against the native Electron application
+      - name: Prepare the native Electron application
+        id: prepare
         working-directory: FlightDeck-Windows
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1.62.1
           npm run prepare:web
-          node ../tests/windows.cjs
+      - name: Exercise the native Electron application
+        working-directory: FlightDeck-Windows
+        run: node ../tests/windows.cjs
+      - name: Review Electron screens and fixed window
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        working-directory: FlightDeck-Windows
+        run: node ../tests/windows.cjs --ui-density-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:

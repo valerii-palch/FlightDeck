@@ -2333,3 +2333,7 @@ body .planner-seat-map { padding:8px; }
 @media(max-height:710px) {
  main[data-page="home"] .dashboard-grid > .dashboard-latest { gap:4px; }
 }
+@media(min-width:851px) and (max-height:699px) {
+ main[data-page="home"] { padding-top:6px; padding-bottom:4px; }
+ main[data-page="home"] .dashboard-heading { margin-bottom:4px; }
+}
