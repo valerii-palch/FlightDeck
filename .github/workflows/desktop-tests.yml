@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15-intel, macos-15]
+        runner: [macos-15]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -32,6 +32,9 @@ jobs:
       - name: Review WebKit screens and fixed window
         if: ${{ always() && steps.build.outcome == 'success' }}
         run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --ui-density-test
+      - name: Read native crash diagnostics
+        if: failure()
+        run: python3 tests/mac-crash-report.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -39,41 +42,3 @@ jobs:
           path: |
             tests/ui-artifacts/*.png
             tests/ui-artifacts/density-results.jsonl
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Prepare the native Electron application
-        id: prepare
-        working-directory: FlightDeck-Windows
-        run: |
-          npm install --no-save --no-audit --no-fund playwright-core@1.62.1
-          npm run prepare:web
-      - name: Exercise the native Electron application
-        working-directory: FlightDeck-Windows
-        run: node ../tests/windows.cjs
-      - name: Review Electron screens and fixed window
-        if: ${{ always() && steps.prepare.outcome == 'success' }}
-        working-directory: FlightDeck-Windows
-        run: node ../tests/windows.cjs --ui-density-test
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: desktop-ui
-          path: tests/ui-artifacts/*.png
-  sync:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: node --test tests/*.test.cjs

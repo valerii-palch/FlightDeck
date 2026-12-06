@@ -428,6 +428,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var densityNativeFrame = NSRect.zero
     private var densityFailed = false
     private func densityLog(_ text: String) {
+        print(text)
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts/density-results.jsonl")
         let bytes = Data((text + "\n").utf8)
         if !FileManager.default.fileExists(atPath: file.path) { try? bytes.write(to: file) }
@@ -505,7 +506,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                     }
                 }
                 completion()
-            } catch { fputs("\(error)\n", stderr); exit(1) }
+            } catch { fputs("Snapshot \(name): \(error)\n", stderr); exit(1) }
         }
     }
     private func verifyStartup() {
@@ -851,6 +852,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             return
         }
         let width = index < 4 ? 960 : 1400
+        print("CHECK: layout \(themes[index % 4]) at \(width)px")
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
         window.setContentSize(NSSize(width: width, height: index < 4 ? 700 : 900))
@@ -967,6 +969,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 @main
 struct FlightDeckMain {
     @MainActor static func main() {
+        if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test") { setbuf(stdout, nil) }
         let app = NSApplication.shared
         let delegate = FlightDesk()
         app.delegate = delegate
