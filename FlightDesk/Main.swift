@@ -441,7 +441,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         if sizeIndex == 2 {
             lockWindowedSize()
             densityNativeFrame = window.frame
-            webView.evaluateJavaScript("if(tourRoot)finishTour();prepareDensityReview('ru');") { _, _ in
+            webView.evaluateJavaScript("if(tourRoot)finishTour();if(byId('dialog').open)byId('dialog').close();closeCalendar();prepareDensityReview('ru');") { _, _ in
                 self.captureTestSnapshot("density-mac-fixed") { self.window.toggleFullScreen(nil) }
             }
             return

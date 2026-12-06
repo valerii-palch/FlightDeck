@@ -2321,3 +2321,7 @@ main[data-page="home"] .dashboard-grid > .dashboard-latest:has(.route-stop-label
  main[data-page="home"] .dashboard-heading h1 { font-size:24px; }
  main[data-page="home"] .dashboard-grid > .dashboard-latest { gap:6px; padding:8px; }
 }
+body .planner-seat-map { padding:8px; }
+@media(min-width:851px) and (max-width:1100px) {
+ main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,1.4fr) minmax(270px,1fr); }
+}
