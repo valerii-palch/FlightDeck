@@ -1,5 +1,19 @@
 # История выпусков
 
+## v0.6.4
+
+- Увеличены шрифты, улучшены отступы и расположение элементов на главной, в разделах приложения и диалогах.
+- Обычное окно получило постоянный размер и подстраивается под небольшие экраны. На Mac сохранён полный экран с возвратом к прежнему размеру; на Windows разворачивание отключено.
+- Главная и загрузка самолёта помещаются без прокрутки в окне 960×700. Карточки главной больше не растягиваются из-за соседних блоков.
+- Исправлен вылет на Mac после закрытия окна.
+
+### English
+
+- Larger text and improved spacing throughout the home screen, app sections and dialogs.
+- The window now keeps a consistent size and adapts to smaller displays. Mac full screen restores the window size on exit; maximizing is disabled on Windows.
+- Home and aircraft loading fit without scrolling at 960×700. Home cards keep their natural size independently of adjacent cards.
+- Fixed a Mac crash after closing the window.
+
 ## v0.6.3
 
 - Главная стала компактнее: время в полёте показано под самолётом, а основные сведения — в одной строке.
