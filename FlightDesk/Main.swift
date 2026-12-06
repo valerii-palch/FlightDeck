@@ -47,6 +47,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let toolbarHeight: CGFloat = 56
     private let toolbarInset: CGFloat = 16
     private var window: NSWindow!
+    private var windowIsClosing = false
     private var windowedContentSize = NSSize(width: 1280, height: 820)
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
@@ -154,6 +155,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         window = NSWindow(contentRect: NSRect(origin: .zero, size: windowedContentSize),
                           styleMask: style, backing: .buffered, defer: false)
         window.delegate = self
+        // Swift owns this window; AppKit must not release it separately on close.
+        window.isReleasedWhenClosed = false
         window.title = "FlightDeck"
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(srgbRed: 9.0 / 255, green: 13.0 / 255, blue: 22.0 / 255, alpha: 1)
@@ -361,7 +364,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var changingFullScreen = false
 
     private func lockWindowedSize() {
-        guard !changingFullScreen, !window.styleMask.contains(.fullScreen),
+        guard !windowIsClosing, let window, !changingFullScreen, !window.styleMask.contains(.fullScreen),
               let screen = window.screen ?? NSScreen.main else { return }
         let area = screen.visibleFrame
         let available = NSWindow.contentRect(forFrameRect: area, styleMask: window.styleMask).size
@@ -379,6 +382,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
+    func windowWillClose(_ notification: Notification) { windowIsClosing = true }
     func windowDidChangeScreen(_ notification: Notification) { lockWindowedSize() }
     func applicationDidChangeScreenParameters(_ notification: Notification) { lockWindowedSize() }
 
@@ -414,6 +418,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     private func alignNativeToolbar() {
+        guard !windowIsClosing else { return }
         // Standard buttons remain inside AppKit's own titlebar and hit-test bounds.
         // Moving only their frames below that view made visible buttons unclickable.
         webView.evaluateJavaScript("document.documentElement.dataset.nativeToolbar = '';")
@@ -428,6 +433,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var densityNativeFrame = NSRect.zero
     private var densityFailed = false
     private func densityLog(_ text: String) {
+        print(text)
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts/density-results.jsonl")
         let bytes = Data((text + "\n").utf8)
         if !FileManager.default.fileExists(atPath: file.path) { try? bytes.write(to: file) }
@@ -505,7 +511,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                     }
                 }
                 completion()
-            } catch { fputs("\(error)\n", stderr); exit(1) }
+            } catch { fputs("Snapshot \(name): \(error)\n", stderr); exit(1) }
         }
     }
     private func verifyStartup() {
@@ -851,6 +857,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             return
         }
         let width = index < 4 ? 960 : 1400
+        print("CHECK: layout \(themes[index % 4]) at \(width)px")
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
         window.setContentSize(NSSize(width: width, height: index < 4 ? 700 : 900))
@@ -929,6 +936,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             self.window.deminiaturize(nil)
             print("PASS: native caption bounds at two window sizes and three UI scales, fullscreen restoration, minimize/restore and close")
             self.window.performClose(nil)
+            self.applicationDidChangeScreenParameters(Notification(name: NSApplication.didChangeScreenParametersNotification))
+            print("PASS: screen updates after window close are safely ignored")
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
         }
     }
@@ -967,6 +976,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 @main
 struct FlightDeckMain {
     @MainActor static func main() {
+        if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test") { setbuf(stdout, nil) }
         let app = NSApplication.shared
         let delegate = FlightDesk()
         app.delegate = delegate

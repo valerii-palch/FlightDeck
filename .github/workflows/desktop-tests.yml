@@ -32,6 +32,9 @@ jobs:
       - name: Review WebKit screens and fixed window
         if: ${{ always() && steps.build.outcome == 'success' }}
         run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --ui-density-test
+      - name: Read native crash diagnostics
+        if: failure()
+        run: python3 tests/mac-crash-report.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
