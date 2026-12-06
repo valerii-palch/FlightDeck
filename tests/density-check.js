@@ -17,7 +17,9 @@ function prepareDensityReview(language='ru') {
 }
 async function densityView(name) {
  if(tourRoot)finishTour();
- if(byId('dialog').open)byId('dialog').close();closeCalendar();
+ const dialog=byId('dialog');
+ if(dialog.open)await new Promise(resolve=>{dialog.addEventListener('close',resolve,{once:true});dialog.close();});
+ closeCalendar();
  await new Promise(r=>setTimeout(r,0));
  byId('splash').classList.add('ready');byId('splash').setAttribute('aria-hidden','true');byId('accessGate').hidden=true;
  data.flights=[densityFlight];cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};page='home';render();

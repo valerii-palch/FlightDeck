@@ -7,8 +7,11 @@ async function verifyFlightUpdates(language='ru'){
  cloudSession={user:{id:'flight-updates-test',email:'virtual@example.test'},expiresAt:Date.now()+3600000};journalOwner='flight-updates-test';
  window.flightDeckSystemLanguages=[language];applyLanguage();
  const now=Math.floor(Date.now()/1000),iso=new Date(now*1000).toISOString(),stamp=iso.slice(8,10)+iso.slice(11,13)+iso.slice(14,16),metar=code=>({icaoId:code,obsTime:now,rawOb:`METAR ${code} ${stamp}Z 24008G14KT 9999 SCT030 BKN060 05/02 Q1018`,temp:5,dewp:2,wdir:240,wspd:8,wgst:14,visib:'6+',altim:1018,clouds:[{cover:'SCT',base:3000},{cover:'BKN',base:6000}]}),taf=code=>({icaoId:code,issueTime:new Date().toISOString(),validTimeFrom:now-3600,validTimeTo:now+86400,rawTAF:`TAF ${code} ${stamp}Z 0212/0312 24008KT 9999 SCT030`,fcsts:[{timeFrom:now-3600,timeTo:now+86400,wdir:240,wspd:8,visib:6,clouds:[{cover:'SCT',base:3000}]}]});
- aviationWeather.cache.clear();aviationWeather.retry.clear();aviationWeather.failures.clear();
  aviationWeather.request=async(product,ids)=>ids.map(product==='metar'?metar:taf);
+ // Let requests started by the preceding screen finish before clearing their results.
+ // An in-flight live METAR must not replace the synthetic VFR fixture afterwards.
+ await aviationWeather.work;
+ aviationWeather.cache.clear();aviationWeather.retry.clear();aviationWeather.failures.clear();
  tail=fleet[0].tail;explicitAircraft=true;
  data={airports:[{icao:'UUEE',timezone:'Europe/Moscow',countryCode:'RU'},{icao:'USPP',timezone:'Asia/Yekaterinburg',countryCode:'RU'}],flights:[]};
  const set=(form,key,value)=>{const field=form.elements[key];field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));};

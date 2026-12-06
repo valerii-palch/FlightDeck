@@ -483,8 +483,8 @@ async function reviewDesktopDensity(app,page) {
       const views=await page.evaluate(small=>small?['home','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);
       for(const view of views) {
         const result=await page.evaluate(view=>densityView(view),view);
-        assert.deepEqual(result.failures,[],JSON.stringify(result));
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/density-windows-'+width+'-'+view+'.png')});
+        assert.deepEqual(result.failures,[],JSON.stringify(result));
       }
       console.log('PASS: all density review screens at '+width+'×'+height+' ('+language+')');
     }
