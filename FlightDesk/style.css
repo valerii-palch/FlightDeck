@@ -2325,3 +2325,11 @@ body .planner-seat-map { padding:8px; }
 @media(min-width:851px) and (max-width:1100px) {
  main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,1.4fr) minmax(270px,1fr); }
 }
+@media(max-width:1100px), (max-height:740px) {
+ main[data-page="home"] .route-summary-endpoint > small:last-child,
+ main[data-page="home"] .route-summary-endpoint .route-city { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; width:100%; }
+ main[data-page="home"] .dashboard-flight-details>div:nth-child(2) dd { font-size:13px; }
+}
+@media(max-height:710px) {
+ main[data-page="home"] .dashboard-grid > .dashboard-latest { gap:4px; }
+}

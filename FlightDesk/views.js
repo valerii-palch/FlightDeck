@@ -289,8 +289,8 @@ function flightRouteSummary(f) {
   return '<div class="route-summary-endpoint"><small>'+tr(label)+' · UTC</small>'+
    flightTimeStack(planned,actual,leg.date,false,estimate)+
    '<small class="route-local">'+(local?tr('Местное время')+' · '+formatTime(Date.parse(local+':00Z'),leg.date):'&nbsp;')+'</small>'+
-   '<span class="route-city">'+esc(airportCity(code))+'</span>'+codeLabel(code)+
-   weatherPanel(code,{at:label==='Прилет'&&Number.isFinite(times.estimatedArrival)?times.estimatedArrival:planned,historical:flown(f)||f.status==='Отменен',home:page==='home'})+'<small>'+esc(airportName(code))+'</small></div>';
+   '<span class="route-city" title="'+esc(airportCity(code))+'">'+esc(airportCity(code))+'</span>'+codeLabel(code)+
+   weatherPanel(code,{at:label==='Прилет'&&Number.isFinite(times.estimatedArrival)?times.estimatedArrival:planned,historical:flown(f)||f.status==='Отменен',home:page==='home'})+'<small title="'+esc(airportName(code))+'">'+esc(airportName(code))+'</small></div>';
  };
  return '<div class="flight-route-summary">'+
   endpoint(leg.dep,'Вылет',times.scheduledDeparture,preflightStatuses.includes(leg.status)?NaN:times.actualDeparture)+
