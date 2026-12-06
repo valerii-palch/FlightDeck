@@ -101,7 +101,8 @@ async function testApplication() {
       await page.locator('#plannerNext').click();
       const seatMap = page.locator('#plannerSeatMap');
       assert.equal(await seatMap.locator('.seat-model').textContent(), model);
-      assert.deepEqual(await wizardSize(), initialWizardSize);
+      assert.equal((await wizardSize())[0], initialWizardSize[0]);
+      assert.ok((await wizardSize())[1] <= initialWizardSize[1]);
       assert.equal(await seatMap.locator('.seat-legend').count(), 1);
       const drawn = await seatMap.locator('.seat-section').evaluateAll(sections => Object.fromEntries(sections.map(section =>
         [section.dataset.cabin, section.querySelectorAll('.cabin-seat').length])));
@@ -164,7 +165,8 @@ async function testApplication() {
     assert.equal(await page.locator('#plannerLoadTrack').evaluate(el => getComputedStyle(el, '::after').content), 'none');
     await tabs.nth(2).click();
     assert.equal(await activeStep(), 'planner-review');
-    assert.deepEqual(await wizardSize(), initialWizardSize);
+    assert.equal((await wizardSize())[0], initialWizardSize[0]);
+      assert.ok((await wizardSize())[1] <= initialWizardSize[1]);
     assert.equal(await page.locator('[data-planner-clock]:visible').count(), 0);
     assert.match(await page.locator('#plannerSummary').textContent(), /42 \/ 402/);
     await tabs.nth(0).click();
@@ -412,13 +414,16 @@ async function testApplication() {
     const nativeWindow = await app.browserWindow(page);
     const initialSize = await nativeWindow.evaluate(window => window.getContentSize());
     const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize);
-    assert.deepEqual(initialSize, [Math.min(1400, workArea.width), Math.min(900, workArea.height)]);
-    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), true);
-    assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), true);
-    await page.evaluate(()=>window.flightDeckWindow.request('maximize'));
-    await waitFor(()=>nativeWindow.evaluate(window=>window.isMaximized()));
-    await page.evaluate(()=>window.flightDeckWindow.request('maximize'));
-    await waitFor(()=>nativeWindow.evaluate(window=>!window.isMaximized()));
+    const bounds = await nativeWindow.evaluate(window => window.getBounds());
+    const insets = [bounds.width - initialSize[0], bounds.height - initialSize[1]];
+    assert.deepEqual(initialSize, [Math.min(1280, workArea.width-insets[0]), Math.min(820, workArea.height-insets[1])]);
+    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
+    assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), false);
+    assert.equal(await nativeWindow.evaluate(window => window.isFullScreenable()), false);
+    await page.evaluate(async()=>{await window.flightDeckWindow.request('maximize');await window.flightDeckWindow.request('fullscreen');});
+    assert.equal(await nativeWindow.evaluate(window => window.isMaximized() || window.isFullScreen()), false);
+    await page.locator('.window-brand').dblclick({force:true});
+    assert.equal(await nativeWindow.evaluate(window => window.isMaximized()), false);
     assert.equal(await page.locator('[data-window-action]').count(),0);
     for(const factor of [1,1.25,1.5,2]){
       await nativeWindow.evaluate((window,factor)=>window.webContents.setZoomFactor(factor),factor);
@@ -427,12 +432,12 @@ async function testApplication() {
     }
     await nativeWindow.evaluate(window=>window.webContents.setZoomFactor(1));
     await nativeWindow.evaluate(window=>{window.focus();window.webContents.focus();});
-    await page.keyboard.press('F11');
-    await waitFor(() => nativeWindow.evaluate(window => window.isFullScreen()));
-    await page.keyboard.press('F11');
-    await waitFor(() => nativeWindow.evaluate((window, size) =>
-      !window.isFullScreen() && window.getContentSize().every((dimension, index) => dimension === size[index]), initialSize));
-    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), true);
+    for (const key of ['F11','Alt+Enter','Control+Shift+f']) {
+      await page.keyboard.press(key);
+      assert.equal(await nativeWindow.evaluate(window => window.isFullScreen() || window.isMaximized()), false);
+    }
+    assert.deepEqual(await nativeWindow.evaluate(window => window.getContentSize()), initialSize);
+    assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
     await page.evaluate(()=>window.flightDeckWindow.request('minimize'));
     await waitFor(() => nativeWindow.evaluate(window => window.isMinimized()));
     await nativeWindow.evaluate(window => { window.restore(); window.focus(); });

@@ -1,0 +1,89 @@
+// Native WebKit/Electron UI review. Synthetic account only; never attaches a real session.
+const densityViews=['home','center','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal'];
+function prepareDensityReview(language='ru') {
+ queueCloudSync=()=>{};clearTimeout(cloudTimer);cloudBusy=false;
+ cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};journalOwner='density-review';
+ window.flightDeckSystemLanguages=[language];applyLanguage();
+ data={preferences:{profileName:language==='ru'?'Тестовый пилот':'Synthetic pilot'},airports:[
+ {icao:'UUEE',iata:'SVO',cityRu:'Москва',cityEn:'Moscow',nameRu:'Международный аэропорт Шереметьево имени А. С. Пушкина',nameEn:'Sheremetyevo Alexander S. Pushkin International Airport',timezone:'Europe/Moscow',countryCode:'RU',hubLevel:1},
+ {icao:'VVCR',iata:'CXR',cityRu:'Нячанг',cityEn:'Nha Trang',nameRu:'Международный аэропорт Камрань',nameEn:'Cam Ranh International Airport',timezone:'Asia/Ho_Chi_Minh',countryCode:'VN',hubLevel:2}],flights:[]};
+ aviationWeather.cache.clear();aviationWeather.retry.clear();aviationWeather.failures.clear();
+ const f={id:'density-flight',number:'AFL 0295',tail:fleet[1].tail,dep:'VVCR',arr:'UUEE',date:'2026-12-01',std:'07:00',sta:'18:00',atd:'07:46',ata:'18:31',status:'Выполнен',pax:298,type:'Регулярный'};
+ data.flights=[f];tail=f.tail;selected=f.id;explicitAircraft=true;query='';journalQuery='';airportFilter='all';airportCountryFilter='RU';regionFilter='all';airportListPage=0;
+ const weatherDate=new Date().toISOString(),weatherToken=weatherDate.slice(8,10)+weatherDate.slice(11,13)+weatherDate.slice(14,16);
+ aviationWeather.request=async(product,ids)=>ids.map(icaoId=>product==='metar'?{icaoId,obsTime:Date.now()/1000,rawOb:`METAR ${icaoId} ${weatherToken}Z 24008KT 9999 SCT030 05/02 Q1018`,temp:5,wdir:240,wspd:8,visib:'6+',altim:1018,clouds:[{cover:'SCT',base:3000}]}:{icaoId,issueTime:new Date().toISOString(),validTimeFrom:Date.now()/1000-3600,validTimeTo:Date.now()/1000+86400,rawTAF:`TAF ${icaoId} ${weatherToken}Z 0612/0712 24008KT 9999 SCT030`});
+ page='home';render();byId('splash').classList.add('ready');byId('splash').setAttribute('aria-hidden','true');byId('accessGate').hidden=true;
+ window.densityFlight=f;
+}
+async function densityView(name) {
+ if(tourRoot)finishTour();
+ if(byId('dialog').open)byId('dialog').close();closeCalendar();
+ await new Promise(r=>setTimeout(r,0));
+ byId('splash').classList.add('ready');byId('splash').setAttribute('aria-hidden','true');byId('accessGate').hidden=true;
+ data.flights=[densityFlight];cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};page='home';render();
+ const form=()=>byId('editForm');
+ const planner=()=>editFlight(null,false,{dep:'VVCR',arr:'UUEE',date:'2026-12-01',std:'07:00',sta:'18:00',tail:fleet[1].tail,status:'Выполнен'});
+ if(name.startsWith('home-')){const f={...densityFlight,status:name==='home-scheduled'?'Запланирован':name==='home-active'?'Вылетел':'Уход на запасной'};delete f.ata;if(name==='home-scheduled')delete f.atd;if(name==='home-diversion'){f.diversionAirport='USPP';f.continuation={date:f.date,std:'20:00',sta:'22:00',atd:'20:10',dep:'USPP',arr:f.arr,status:'Вылетел'};}data.flights=[f];page='home';render();}
+ else if(['home','center','journal','fleet','airports','pilot'].includes(name)){page=name;render();}
+ else if(name.startsWith('fleet-')){page='fleet';fleetSlide=name==='fleet-a350'?1:2;render();}
+ else if(name==='aircraft'){detailTail=fleet[1].tail;page='aircraft';render();}
+ else if(name==='airport')openAirportCard('UUEE');
+ else if(name==='airport-form')addAirport();
+ else if(name==='pilot-achievements'){page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});}
+ else if(name==='center-stages'){page='center';render();document.querySelector('.flight-danger').scrollIntoView({block:'end'});}
+ else if(name==='profile-name')editProfileName();
+ else if(name==='photo-crop'){const img=new Image();img.src=brandImage;await img.decode();editProfileCrop(img,profilePhotoOwner());}
+ else if(name==='settings')editSettings();
+ else if(['planner','actual','loading','loading-a350','loading-b777','review'].includes(name)){
+  planner();if(name.startsWith('loading')){const a=fleet[name==='loading'?0:name==='loading-a350'?1:2];form().elements.tail.value=a.tail;form().elements.tail.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(name!=='planner')form().restorePlanningStep(name==='actual'?1:name==='review'?3:2);
+ }
+ else if(name==='edit')editFlight(densityFlight);
+ else if(name==='draft'){planner();savePlannerDraft(form());byId('dialog').close();requestNewFlight();}
+ else if(name==='stage'||name==='fuel'){page='center';render();editStage(name==='fuel'?'fuel':'bags');}
+ else if(name==='stand')manualStand(densityFlight,'dep');
+ else if(name==='diversion')editFlight(densityFlight,true);
+ else if(name==='delete')confirmFlightDeletion(densityFlight);
+ else if(name==='backup')backup();
+ else if(name.startsWith('clear-'))confirmCollectionClear(name==='clear-flights'?'flights':'airports');
+ else if(name==='conflict')openDialog(cloudConflictPanel({local:cloudSnapshot(),remote:{...cloudSnapshot(),flights:[]}},''));
+ else if(name==='replacement')reviewCloudReplacement('download',{owner:editingOwner(),local:cloudSnapshot(),remote:{...cloudSnapshot(),flights:[]}});
+ else if(name==='update')openApplicationUpdate();
+ else if(name==='calendar'){planner();const anchor=form().querySelector('[data-action="pick-date"]');openCalendar(anchor,'2026-12-01',()=>{});}
+ else if(name==='notice')notice(tr('Не удалось открыть ссылку в браузере.'));
+ else if(name==='login'){cloudSession=null;renderAccessGate();byId('accessGate').hidden=false;byId('cloudStatus').textContent=tr('Не удалось открыть ссылку в браузере.');}
+ else if(name==='splash'){byId('splash').classList.remove('ready');byId('splash').removeAttribute('aria-hidden');}
+ else if(name.startsWith('tour-')){startTour();tourIndex=Number(name.slice(5));showTourStep();}
+ else if(name.startsWith('empty-')){data.flights=[];page=name.slice(6);render();}
+ else if(name==='large-journal'){data.flights=Array.from({length:250},(_,i)=>({...densityFlight,id:'density-'+i,number:'AFL '+String(i).padStart(4,'0')}));page='journal';render();}
+ document.getAnimations().forEach(a=>{if(Number.isFinite(a.effect?.getComputedTiming().endTime))a.finish();});
+ if(name==='home'||name==='airport'){await aviationWeather.ensure(['UUEE','VVCR'],true);updateWeatherPanels();}
+ await new Promise(r=>setTimeout(r,150));
+ return densityGeometry(name);
+}
+function densityGeometry(name){
+ const failures=[];
+ const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+ for(const e of document.querySelectorAll('.sidebar .nav-label'))if(e.scrollWidth>e.clientWidth+1)failures.push('menu clips '+e.textContent);
+ const d=byId('dialog');if(d.open){const r=d.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)failures.push('dialog outside viewport');}
+ if(name.startsWith('home')||name==='empty-home'){
+  const w=byId('main').parentElement;if(w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
+  for(const e of document.querySelectorAll('.dashboard-card'))if(e.scrollHeight>e.clientHeight+1)failures.push('card overflow '+e.className);
+ }
+ if(name.startsWith('loading')){const e=formBody();if(e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
+ if(name==='calendar'&&!calendarPopup?.open)failures.push('calendar missing');
+ const buttons=[...document.querySelectorAll('dialog[open] button')].filter(visible);
+ return {name,size:[innerWidth,innerHeight],failures,buttons:buttons.length,bodyFont:getComputedStyle(document.body).fontSize,blocks:name.startsWith('home')?[...document.querySelector('.dashboard-latest').children].map(e=>[e.className,e.getBoundingClientRect().height,getComputedStyle(e).marginTop,getComputedStyle(e).marginBottom]):undefined};
+}
+function formBody(){return document.querySelector('.flight-editor-body');}
+window.prepareDensityReview=prepareDensityReview;
+window.densityView=densityView;
+window.densityGeometry=densityGeometry;
+window.verifyDensitySuite=async function(){
+ if(tourRoot)finishTour();if(byId('dialog').open)byId('dialog').close();await new Promise(r=>setTimeout(r,50));prepareDensityReview(appLanguage());
+ const results=[];
+ for(const theme of ['morning','day','evening','night']){results.push(await verifyFlightLayout(theme));restoreFlightLayoutFixture();}
+ results.push(await verifyIntroExperience(2,appLanguage()));restoreIntroFixture();
+ results.push(await verifyFlightUpdates(appLanguage()));restoreFlightUpdateFixture();
+ prepareDensityReview(appLanguage());return results;
+};

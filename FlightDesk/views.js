@@ -216,14 +216,14 @@ function home() {
  '<span class="dashboard-progress-fill"></span><span class="dashboard-progress-plane" aria-hidden="true">'+planeIcon+'</span></div><div class="dashboard-airborne" id="dashboardAirborne" data-flight-id="'+esc(latest.id)+'">'+(flightAirborneMinutes(latest)===null?'—':duration(flightAirborneMinutes(latest)))+'</div></div>'+
  dashboardFlightFacts(latest,times)+'<footer class="dashboard-flight-actions"><button class="flight-open" data-flight="'+esc(latest.id)+'">'+`${tr("Открыть данные рейса")}</button>`+nextFlightButton(latest)+'</footer>':`<p class="muted">${tr("Нет запланированных или выполненных рейсов")}</p>`)+
  '</section>'+
- `<section class="panel dashboard-card dashboard-activity" data-tone="journal"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('journal')}</span>${tr("Активность")}</h2><button data-page="journal">${tr("Журнал полетов")}</button></header><p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
+ `<div class="dashboard-secondary"><section class="panel dashboard-card dashboard-activity" data-tone="journal"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('journal')}</span>${tr("Активность")}</h2><button data-page="journal">${tr("Журнал полетов")}</button></header><p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
  '<p>'+stats.count+` ${tr("выполнено ·")} `+duration(stats.minutes)+'</p></section>'+
  `<section class="panel dashboard-card dashboard-fleet" data-tone="fleet"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('fleet')}</span>${tr("Флот")}</h2><button data-page="fleet">${tr("Открыть флот")}</button></header>`+fleet.map(a=>{
   const count=countsByTail.get(a.tail)||0;
   return '<div class="dashboard-aircraft"><div><span>'+aircraftModel(a)+'</span><small>'+a.tail+'</small></div><strong>'+count+'</strong></div>';
  }).join('')+'</section>'+
  `<section class="panel dashboard-card dashboard-airports" data-tone="airports"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('airports')}</span>${tr("Аэропорты")}</h2><button data-page="airports">${tr("Каталог аэропортов")}</button></header><p class="dashboard-number">`+data.airports.filter(a=>a.scenery).length+' <small>/ '+data.airports.length+'</small></p>'+
- `<p class="muted">${tr("Установлено сценариев")}</p></section></div>`;
+ `<p class="muted">${tr("Установлено сценариев")}</p></section></div></div>`;
 }
 let fleetSlide = 0;
 function fleetPage() {

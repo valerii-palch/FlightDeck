@@ -562,7 +562,7 @@ function renderDesktopControls(){
  if(!window.flightDeckWindow||window.flightDeckWindow.nativeControls||controls.dataset.language===appLanguage())return;
  controls.hidden=false;
  controls.dataset.language=appLanguage();
- controls.innerHTML=[['close','Закрыть','close'],['minimize','Свернуть окно',null],['fullscreen','Полноэкранный режим','fullscreen']]
+ controls.innerHTML=[['close','Закрыть','close'],['minimize','Свернуть окно',null],...(isWindowsDesktop?[]:[['fullscreen','Полноэкранный режим','fullscreen']])]
   .map(([action,label,icon])=>`<button type="button" data-window-action="${action}" aria-label="${tr(label)}" title="${tr(label)}">${icon?toolbarIcon(icon):'<span aria-hidden="true">−</span>'}</button>`).join('');
  controls.onclick=event=>{
   const action=event.target.closest('[data-window-action]')?.dataset.windowAction;
@@ -1016,7 +1016,7 @@ document.addEventListener('click',e=>{
  if(d.action==='export-backup'&&cloudSession) exportBackup();
 });
 document.addEventListener('keydown',e=>{
- if(isWindowsDesktop&&e.key==='F11'){e.preventDefault();if(!e.repeat)window.flightDeckWindow.request('fullscreen').catch(()=>{});return;}
+ if(isWindowsDesktop&&e.key==='F11'){e.preventDefault();return;}
  const pin=e.target.closest('[data-catalog-pin]');
  if(pin&&['Enter',' '].includes(e.key)){e.preventDefault();openAirportCard(pin.dataset.catalogPin);return;}
  if (!e.target.closest('.fleet-carousel') || !['ArrowLeft','ArrowRight'].includes(e.key)) return;

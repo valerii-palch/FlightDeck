@@ -13,21 +13,8 @@ ipcMain.handle('window-action', (event, action) => {
   if (!window) return;
   if (action === 'close') window.close();
   if (action === 'minimize') window.minimize();
-  if (action === 'maximize') { if(window.isMaximized()) window.unmaximize(); else window.maximize(); }
-  if (action === 'fullscreen') {
-    if (window.isFullScreen()) {
-      window.setFullScreen(false);
-      return;
-    }
-    const windowedBounds = window.getBounds();
-    window.once('leave-full-screen', () => {
-      // Restore the frameless window's fixed bounds after Electron leaves fullscreen.
-      setImmediate(() => {
-        if (!window.isDestroyed() && !window.isFullScreen()) window.setBounds(windowedBounds);
-      });
-    });
-    window.setFullScreen(true);
-  }
+  // Normal windows are fixed; maximize/fullscreen IPC requests are intentionally ignored.
+
 });
 
 ipcMain.handle('aviation-weather', async (event, product, ids) => {
@@ -79,29 +66,50 @@ function openExternalLink(url, window) {
 
 async function createWindow() {
   nativeTheme.themeSource = 'dark';
-  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const area = screen.getPrimaryDisplay().workArea;
   const window = new BrowserWindow({
     title: 'FlightDeck',
     frame: true,
     titleBarStyle: 'hidden',
     titleBarOverlay: {color:'#090d16',symbolColor:'#d2e3fa',height:56},
-    width: Math.min(1400, width),
-    height: Math.min(900, height),
-    resizable: true,
-    minWidth: Math.min(960,width),
-    minHeight: Math.min(700,height),
-    maximizable: true,
-    fullscreenable: true,
-    useContentSize: true,
+    width: Math.min(1280, area.width),
+    height: Math.min(820, area.height),
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    useContentSize: false,
     backgroundColor: '#090d16',
     icon: join(__dirname, 'icon.png'),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true }
   });
   window.removeMenu();
-  window.webContents.on('before-input-event',(event,input)=>{
-    if(input.type==='keyDown'&&!input.isAutoRepeat&&(input.code==='F11'||input.key==='F11')){
-      event.preventDefault();window.setFullScreen(!window.isFullScreen());
-    }
+  // Electron sizes and screen.workArea are DIP; account for native frame insets.
+  const fitWindow = () => {
+    if (window.isDestroyed()) return;
+    const area = screen.getDisplayMatching(window.getBounds()).workArea;
+    const bounds = window.getBounds(), [cw, ch] = window.getContentSize();
+    const width = Math.min(1280 + bounds.width - cw, area.width);
+    const height = Math.min(820 + bounds.height - ch, area.height);
+    const x = Math.max(area.x, Math.min(bounds.x, area.x + area.width - width));
+    const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
+    if (bounds.width !== width || bounds.height !== height || bounds.x !== x || bounds.y !== y) window.setBounds({width, height, x, y});
+  };
+  fitWindow();
+  window.center();
+  screen.on('display-metrics-changed', fitWindow);
+  screen.on('display-removed', fitWindow);
+  window.on('moved', fitWindow);
+  window.on('closed', () => {
+    screen.removeListener('display-metrics-changed', fitWindow);
+    screen.removeListener('display-removed', fitWindow);
+  });
+  window.on('maximize', () => window.unmaximize());
+  window.on('enter-full-screen', () => window.setFullScreen(false));
+  window.webContents.on('enter-html-full-screen', () => window.webContents.executeJavaScript('document.exitFullscreen?.()').catch(() => {}));
+  window.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'F11' || input.code === 'F11' ||
+        input.alt && input.key === 'Enter' ||
+        (input.meta || input.control) && input.shift && input.key.toLowerCase() === 'f') event.preventDefault();
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
     openExternalLink(url, window);

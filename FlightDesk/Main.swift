@@ -47,7 +47,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let toolbarHeight: CGFloat = 56
     private let toolbarInset: CGFloat = 16
     private var window: NSWindow!
-    private var windowedContentSize = NSSize(width: 1400, height: 900)
+    private var windowedContentSize = NSSize(width: 1280, height: 820)
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
     private var draftProbe: DraftReloadProbe?
@@ -57,7 +57,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var webView: WKWebView!
     private var googleOAuth: GoogleOAuth?
     private let appUpdater = AppUpdater()
-    private let testing = CommandLine.arguments.contains("--self-test")
+    private let densityTesting = CommandLine.arguments.contains("--ui-density-test")
+    private let testing = CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test")
     private var stateURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("FlightDesk/state.json")
@@ -162,7 +163,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         window.titlebarSeparatorStyle = .none
         window.contentView = webView
         unconstrainedContentMaxSize = window.contentMaxSize
-        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(700, windowedContentSize.height))
+        window.contentMinSize = windowedContentSize
+        window.contentMaxSize = windowedContentSize
         let dragHandle = WindowDragHandle(frame: .zero)
         dragHandle.translatesAutoresizingMaskIntoConstraints = false
         webView.addSubview(dragHandle)
@@ -356,29 +358,54 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         }.resume()
     }
 
+    private var changingFullScreen = false
+
     private func lockWindowedSize() {
-        window.contentMinSize = NSSize(width: min(960, windowedContentSize.width), height: min(700, windowedContentSize.height))
+        guard !changingFullScreen, !window.styleMask.contains(.fullScreen),
+              let screen = window.screen ?? NSScreen.main else { return }
+        let area = screen.visibleFrame
+        let available = NSWindow.contentRect(forFrameRect: area, styleMask: window.styleMask).size
+        windowedContentSize = NSSize(width: min(1280, available.width), height: min(820, available.height))
+        window.contentMinSize = .zero
         window.contentMaxSize = unconstrainedContentMaxSize
-        if let frame = windowedFrame { window.setFrame(frame, display: true) }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: windowedContentSize))
+        frame.origin = windowedFrame?.origin ?? window.frame.origin
+        frame.origin.x = max(area.minX, min(frame.minX, area.maxX - frame.width))
+        frame.origin.y = max(area.minY, min(frame.minY, area.maxY - frame.height))
+        if !window.frame.equalTo(frame) { window.setFrame(frame, display: true) }
+        window.contentMinSize = windowedContentSize
+        window.contentMaxSize = windowedContentSize
+        windowedFrame = nil
     }
 
-    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { true }
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
+    func windowDidChangeScreen(_ notification: Notification) { lockWindowedSize() }
+    func applicationDidChangeScreenParameters(_ notification: Notification) { lockWindowedSize() }
 
     func windowWillEnterFullScreen(_ notification: Notification) {
+        changingFullScreen = true
         windowedFrame = window.frame
         window.contentMinSize = .zero
         window.contentMaxSize = unconstrainedContentMaxSize
     }
 
-    func windowDidFailToEnterFullScreen(_ window: NSWindow) { lockWindowedSize() }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { changingFullScreen = false; lockWindowedSize() }
 
     func windowDidExitFullScreen(_ notification: Notification) {
+        changingFullScreen = false
         lockWindowedSize()
         alignNativeToolbar()
         if nativeControlsTest { finishNativeControlsTest() }
+        if densityTesting { finishDensityReview() }
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) {
+        if densityTesting {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                self.captureTestSnapshot("density-mac-fullscreen") { self.window.toggleFullScreen(nil) }
+            }
+            return
+        }
         if nativeControlsTest { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.window.toggleFullScreen(nil) } }
     }
 
@@ -396,8 +423,64 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         alignNativeToolbar()
         guard testing else { return }
         window.orderFrontRegardless()
-        verifyStartup()
+        if densityTesting { reviewDensity() } else { verifyStartup() }
     }
+    private var densityNativeFrame = NSRect.zero
+    private var densityFailed = false
+    private func densityLog(_ text: String) {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts/density-results.jsonl")
+        let bytes = Data((text + "\n").utf8)
+        if !FileManager.default.fileExists(atPath: file.path) { try? bytes.write(to: file) }
+        else if let handle = try? FileHandle(forWritingTo: file) {
+            defer { try? handle.close() }; _ = try? handle.seekToEnd(); try? handle.write(contentsOf: bytes)
+        }
+    }
+    private func reviewDensity(_ sizeIndex: Int = 0, _ viewIndex: Int = 0) {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let views = ["home","center","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","suite"]
+        if sizeIndex == 2 {
+            lockWindowedSize()
+            densityNativeFrame = window.frame
+            webView.evaluateJavaScript("if(tourRoot)finishTour();prepareDensityReview('ru');") { _, _ in
+                self.captureTestSnapshot("density-mac-fixed") { self.window.toggleFullScreen(nil) }
+            }
+            return
+        }
+        guard viewIndex < views.count else { reviewDensity(sizeIndex + 1); return }
+        if viewIndex == 0 {
+            window.contentMinSize = .zero
+            window.contentMaxSize = unconstrainedContentMaxSize
+            window.setContentSize(NSSize(width: sizeIndex == 0 ? 1280 : 960, height: sizeIndex == 0 ? 820 : 700))
+        }
+        do {
+            let script = try String(contentsOf: root.appendingPathComponent("tests/density-check.js"), encoding: .utf8)
+            let helpers = viewIndex == 0 ? try ["layout-check.js", "intro-check.js", "flight-updates-check.js"].map { try String(contentsOf: root.appendingPathComponent("tests/" + $0), encoding: .utf8) }.joined(separator: "\n") + "\nwindow.verifyFlightLayout=verifyFlightLayout;window.verifyIntroExperience=verifyIntroExperience;window.verifyFlightUpdates=verifyFlightUpdates;" : ""
+            let initScript = viewIndex == 0 ? helpers + script + "\nprepareDensityReview(language);" : ""
+            webView.callAsyncJavaScript(initScript + "\nreturn JSON.stringify(name === 'suite' ? await verifyDensitySuite() : await densityView(name));", arguments: ["language": sizeIndex == 0 ? "ru" : "en", "name": views[viewIndex]], in: nil, in: .page) { result in
+                switch result {
+                case .failure(let error): self.densityFailed = true; self.densityLog("ERROR \(sizeIndex) \(views[viewIndex]): \(error)")
+                case .success(let value):
+                    let text = value as? String ?? "null"
+                    self.densityLog(text)
+                    if let bytes = text.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any],
+                       let failures = json["failures"] as? [String], !failures.isEmpty { self.densityFailed = true }
+                }
+                self.captureTestSnapshot("density-\(sizeIndex)-\(views[viewIndex])") { self.reviewDensity(sizeIndex, viewIndex + 1) }
+            }
+        } catch { densityLog("ERROR \(error)"); exit(1) }
+    }
+    private func finishDensityReview() {
+        let restored = abs(window.frame.width - densityNativeFrame.width) < 2 && abs(window.frame.height - densityNativeFrame.height) < 2
+        let fixed = window.contentMinSize == window.contentMaxSize
+        densityLog("NATIVE fullscreen restored=\(restored) fixed=\(fixed) zoom=\(windowShouldZoom(window, toFrame: .zero))")
+        window.performMiniaturize(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            self.densityLog("NATIVE minimized=\(self.window.isMiniaturized)")
+            self.window.deminiaturize(nil)
+            self.captureTestSnapshot("density-mac-restored") { self.window.performClose(nil); exit(restored && fixed && !self.densityFailed ? 0 : 1) }
+        }
+    }
+
     private func captureTestSnapshot(_ name: String, completion: @escaping () -> Void) {
         webView.takeSnapshot(with: nil) { image, error in
             do {
@@ -827,6 +910,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             }
         }
         webView.pageZoom = 1
+        lockWindowedSize()
         nativeControlsFrame = window.frame
         nativeControlsTest = true
         window.toggleFullScreen(nil)
