@@ -128,7 +128,8 @@ async function testApplication() {
       assert.ok(positions[0] < positions[1]);
       const sideGutter = await seatMap.evaluate(panel =>
         (panel.getBoundingClientRect().width - panel.querySelector('.seat-figure').getBoundingClientRect().width) / 2);
-      assert.ok(sideGutter <= 15);
+      if(sideGutter > 15) await page.screenshot({path:resolve(__dirname,'ui-artifacts/cabin-gutter.png')});
+      assert.ok(sideGutter <= 15, model+' cabin gutter '+sideGutter+' '+JSON.stringify(await seatMap.evaluate(panel=>({panel:panel.getBoundingClientRect().toJSON(),figure:panel.querySelector('.seat-figure').getBoundingClientRect().toJSON(),style:getComputedStyle(panel).width,figureStyle:getComputedStyle(panel.querySelector('.seat-figure')).width}))));
       const passengerField = page.locator('#editForm [name=pax]');
       const capacity = Object.values(classes).reduce((sum, count) => sum + count, 0);
       for (const count of [0, 1, Math.floor(capacity / 2), capacity - 1, capacity, capacity + 1, 0]) {

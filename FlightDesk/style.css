@@ -2316,3 +2316,8 @@ main[data-page="home"] .dashboard-grid > .dashboard-latest:has(.route-stop-label
  main[data-page="home"] .dashboard-grid > .dashboard-latest:has(.route-stop-label) { gap:4px; padding:9px; }
  main[data-page="home"]:has(.route-stop-label) .dashboard-heading p { display:none; }
 }
+@media(max-height:710px) {
+ main[data-page="home"] .dashboard-heading p { display:none; }
+ main[data-page="home"] .dashboard-heading h1 { font-size:24px; }
+ main[data-page="home"] .dashboard-grid > .dashboard-latest { gap:6px; padding:8px; }
+}

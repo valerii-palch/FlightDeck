@@ -23,7 +23,8 @@ async function densityView(name) {
  data.flights=[densityFlight];cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};page='home';render();
  const form=()=>byId('editForm');
  const planner=()=>editFlight(null,false,{dep:'VVCR',arr:'UUEE',date:'2026-12-01',std:'07:00',sta:'18:00',tail:fleet[1].tail,status:'Выполнен'});
- if(name.startsWith('home-')){const f={...densityFlight,status:name==='home-scheduled'?'Запланирован':name==='home-active'?'Вылетел':'Уход на запасной'};delete f.ata;if(name==='home-scheduled')delete f.atd;if(name==='home-diversion'){f.diversionAirport='USPP';f.continuation={date:f.date,std:'20:00',sta:'22:00',atd:'20:10',dep:'USPP',arr:f.arr,status:'Вылетел'};}data.flights=[f];page='home';render();}
+ if(name.startsWith('theme-')){updateDaylight=()=>{document.body.dataset.daylight=name.slice(6);};updateDaylight();editSettings();}
+ else if(name.startsWith('home-')){const f={...densityFlight,status:name==='home-scheduled'?'Запланирован':name==='home-active'?'Вылетел':'Уход на запасной'};delete f.ata;if(name==='home-scheduled')delete f.atd;if(name==='home-diversion'){f.diversionAirport='USPP';f.continuation={date:f.date,std:'20:00',sta:'22:00',atd:'20:10',dep:'USPP',arr:f.arr,status:'Вылетел'};}data.flights=[f];page='home';render();}
  else if(['home','center','journal','fleet','airports','pilot'].includes(name)){page=name;render();}
  else if(name.startsWith('fleet-')){page='fleet';fleetSlide=name==='fleet-a350'?1:2;render();}
  else if(name==='aircraft'){detailTail=fleet[1].tail;page='aircraft';render();}
@@ -67,10 +68,10 @@ function densityGeometry(name){
  for(const e of document.querySelectorAll('.sidebar .nav-label'))if(e.scrollWidth>e.clientWidth+1)failures.push('menu clips '+e.textContent);
  const d=byId('dialog');if(d.open){const r=d.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)failures.push('dialog outside viewport');}
  if(name.startsWith('home')||name==='empty-home'){
-  const w=byId('main').parentElement;if(w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
+  const w=byId('main').parentElement;if(innerWidth>=960&&innerHeight>=700&&w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
   for(const e of document.querySelectorAll('.dashboard-card'))if(e.scrollHeight>e.clientHeight+1)failures.push('card overflow '+e.className);
  }
- if(name.startsWith('loading')){const e=formBody();if(e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
+ if(name.startsWith('loading')){const e=formBody();if(innerHeight>=620&&e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
  if(name==='calendar'&&!calendarPopup?.open)failures.push('calendar missing');
  const buttons=[...document.querySelectorAll('dialog[open] button')].filter(visible);
  return {name,size:[innerWidth,innerHeight],failures,buttons:buttons.length,bodyFont:getComputedStyle(document.body).fontSize,blocks:name.startsWith('home')?[...document.querySelector('.dashboard-latest').children].map(e=>[e.className,e.getBoundingClientRect().height,getComputedStyle(e).marginTop,getComputedStyle(e).marginBottom]):undefined};

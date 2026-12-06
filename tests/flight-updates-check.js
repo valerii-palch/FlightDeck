@@ -102,7 +102,7 @@ async function verifyFlightUpdates(language='ru'){
  byId('plannerNext').click();byId('plannerSave').click();check(data.flights.length===count,'overweight cannot be committed');
  byId('dialog').close();await wait(40);
  requestNewFlight();byId('newFlightDraft').click();check(!data.flightDraft&&byId('editForm').elements.dep.value==='','new choice clears only the draft after confirmation');byId('dialog').close();await wait(30);delete data.flightDraft;
- page='home';render();check(document.querySelectorAll('.dashboard-flight-details > div').length===3,'three facts in one home row');
+ page='home';render();document.getAnimations().forEach(a=>{if(Number.isFinite(a.effect?.getComputedTiming().endTime))a.finish();});await wait(30);check(document.querySelectorAll('.dashboard-flight-details > div').length===3,'three facts in one home row');
  const facts=[...document.querySelectorAll('.dashboard-flight-details > div')].map(e=>e.getBoundingClientRect());
  check(facts.every(r=>Math.abs(r.y-facts[0].y)<1),'one aligned row');
  check(Math.abs(facts[0].width-facts[1].width)<1,'equal tile widths');
