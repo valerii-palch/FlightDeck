@@ -359,7 +359,7 @@ function bindPlanningSteps(form){
  };
  const update=()=>{
   const {dep,arr,date,std,sta,staDate,times}=itinerary();
-  const ferry=!!form.segmentRoot&&fields.type.value==='Перегоночный';
+  const ferry=fields.type.value==='Перегоночный';
   fields.pax.readOnly=ferry;
   if(ferry){fields.pax.value='0';fields.baggageKg.value='0';}
   const aircraft=aircraftFor(fields.tail.value), seats=capacity(aircraft), limit=commercialLimit(aircraft);
@@ -369,7 +369,7 @@ function bindPlanningSteps(form){
    const key=[dep,arr,date,std,sta,staDate,aircraft.tail].join('|');
    if(key!==routeKey){
     routeKey=key;
-    if(!form.segmentRoot&&!pending.pax)fields.pax.value=suggestedPassengers(seats,localAirportTime(arr,times.scheduledArrival))??'';
+    if(!ferry&&!form.segmentRoot&&!pending.pax)fields.pax.value=suggestedPassengers(seats,localAirportTime(arr,times.scheduledArrival))??'';
    }
   }
    const pax=Number(fields.pax.value);
@@ -489,7 +489,7 @@ function bindPlanningSteps(form){
   const a=aircraftFor(fields.tail.value),pax=suggestedPassengers(capacity(a),local);
   if(pax===null){notice(tr('Для генерации укажи местное время прибытия и часовой пояс аэропорта.'));return;}
   for(const key of Object.keys(pending))pending[key]=true;
-  fields.pax.value=form.segmentRoot&&fields.type.value==='Перегоночный'?0:pax;
+  fields.pax.value=fields.type.value==='Перегоночный'?0:pax;
   const payload=generatedAircraftLoad(a,Number(fields.pax.value));
   fields.baggageKg.value=payload.baggageKg;fields.cargoKg.value=payload.cargoKg;
   update();

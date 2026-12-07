@@ -79,6 +79,7 @@ function bindPlannerDraft(form,resume){
  form.addEventListener('input',schedule);form.addEventListener('change',schedule);
  form.addEventListener('plannerstepchange',()=>{edit.value=contents();flush();});
  window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',flush);
+ form.flushPlannerDraft=flush;
  form.disposePlannerDraft=()=>{
   window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);
   flush();
@@ -186,7 +187,7 @@ function cloudDiffValue(value,path=''){
  const key=path.split('.').at(-1);
  if(value===undefined||value===null||value==='')return '—';
  if(typeof value==='boolean')return tr(value?'Да':'Нет');
- if(typeof value==='object')return JSON.stringify(value);
+ if(typeof value==='object')return JSON.stringify(value,(key,entry)=>key==='note'?undefined:entry);
  if(key==='status')return tr(String(value));
  if(key==='hubLevel'&&[0,1,2].includes(Number(value)))return tr(['Не является хабом','Хаб первого уровня','Хаб второго уровня'][Number(value)]);
  if(['date','staDate','atdDate','ataDate'].includes(key)&&/^\d{4}-\d{2}-\d{2}$/.test(value))return displayDate(value);

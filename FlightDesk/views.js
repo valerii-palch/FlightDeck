@@ -1,6 +1,6 @@
 const planeIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M22 12c0-1.1-.9-2-2-2h-4.7L9 2H7l3.5 8H6L3 7H1l1.5 5L1 17h2l3-3h4.5L7 22h2l6.3-8H20c1.1 0 2-.9 2-2Z"/></svg>';
 const statusColors = {
- 'Выполнен':'complete', 'Отменен':'cancelled', 'Уход на запасной':'diverted', 'Задержан':'late',
+ 'Выполнен':'complete', 'Отменен':'cancelled', 'Уход на запасной':'diverted', 'Ожидает продолжения':'diverted', 'Задержан':'late',
  'Запланирован':'scheduled', 'Подготовка':'progress', 'Загрузка багажа':'progress', 'Идет посадка':'progress', 'Посадка завершена':'progress', 'Вылетел':'progress'
 };
 const day = 86400000;

@@ -225,7 +225,9 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 quitKey = event.keyCode
                 let timer = Timer(timeInterval: 1, repeats: false) { [weak self] _ in
                     guard let self, self.quitKey != nil else { return }
-                    NSApp.terminate(nil)
+                    self.webView.evaluateJavaScript("document.querySelector('#editForm')?.flushPlannerDraft?.();true") { _, _ in
+                        NSApp.terminate(nil)
+                    }
                 }
                 quitTimer = timer
                 RunLoop.main.add(timer, forMode: .common)

@@ -316,7 +316,7 @@ async function testApplication() {
     await page.locator('#dialog [data-action=close]').first().click();
     assert.equal(await page.locator('body').evaluate(el=>getComputedStyle(el).userSelect),'none');
     await page.evaluate(()=>editFlight(data.flights[0]));
-    assert.equal(await page.locator('#editForm textarea').evaluate(el=>getComputedStyle(el).userSelect),'text');
+    assert.equal(await page.locator('#editForm [name=atd]').evaluate(el=>getComputedStyle(el).userSelect),'text');
     await page.locator('#dialog [data-action=close]').first().click();
     for(const kind of ['flights','airports']){
       const before=await page.evaluate(()=>JSON.stringify(cloudSnapshot()));

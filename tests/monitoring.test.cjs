@@ -98,4 +98,6 @@ test('repeat diversions, same-airport landing and empty final leg count a single
  assert.equal(passengers(rows),180);assert.equal(passengers(rows),180);
  reopened.continuation.status='Вылетел';assert.equal(passengers(rows),0);
  reopened.continuation.status='Выполнен';reopened.actualPax=0;assert.equal(passengers(rows),0);
+ reopened.type='Перегоночный';reopened.pax=0;reopened.continuation.type='Чартерный';reopened.continuation.actualPax=90;
+ assert.equal(passengers(rows),90);
 });

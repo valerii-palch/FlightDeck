@@ -66,8 +66,11 @@ function transportedPassengers(rows){
   seen.add(f.id);
   // An inbound alternate landing is not completion of the original flight.
   if((isDiversion(f)?continuationLeg(f)?.status:f.status)!=='Выполнен')continue;
-  const count=recordedPassengerCount(f);
-  if(count!==null)total+=count;
+  for(const leg of physicalLegs(f)){
+   if(leg.type==='Перегоночный')continue;
+   const count=recordedPassengerCount(leg);
+   if(count!==null){total+=count;break;}
+  }
  }
  return total;
 }
@@ -98,7 +101,7 @@ function migrateDiversion(state) {
 function continuationPanel(f) {
  if (!isDiversion(f)) return '';
  const legs=physicalLegs(f);
- const row=(leg,index)=>{
+ const row=leg=>{
   const t=flightTimes(leg);
   const moment=stamp=>Number.isFinite(stamp)?esc(new Date(stamp).toISOString().slice(0,16).replace('T',' ')):'—';
   return '<li class="segment-history-row"><div><strong>'+esc(leg.dep)+' → '+esc(leg.arr)+'</strong><small>'+
