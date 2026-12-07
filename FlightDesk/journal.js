@@ -76,11 +76,13 @@ function continuationPanel(f) {
  const next=continuationLeg(f);
  const destination=alternate(f);
  const landing=stampLabel(flightTimes(f).actualArrival,f.date);
+ const times=next&&flightTimes(next);
+ const actual=(planned,stamp)=>`<span class="clock ${actualTimeTone(planned,stamp)}">${stampLabel(stamp,next.date)}</span>`;
  return `<section id="continuationPanel" class="panel facts" tabindex="-1"><h2>${tr("Уход на запасной")}</h2>`+
  '<p>'+codeLabel(f.dep)+' → '+(destination?codeLabel(destination):tr("Запасной не указан"))+` <span class="muted">· ${tr("Посадка")} `+landing+'</span></p>'+
  (next?'<div class="strip"><p>'+codeLabel(next.dep)+' → '+codeLabel(next.arr)+' · '+flightNumber(next)+'</p>'+
  '<p class="muted">'+displayDate(next.date)+' · '+esc(next.std)+' → '+esc(next.sta)+' UTC · '+esc(tr(journalStatus(next)))+'</p>'+
- (next.atd||next.ata?`<p>${tr("Факт:")} `+stampLabel(flightTimes(next).actualDeparture,next.date)+' → '+stampLabel(flightTimes(next).actualArrival,next.date)+' '+delayBadge(f)+'</p>':'')+'</div>':'')+
+ (next.atd||next.ata?`<p>${tr("Факт:")} `+actual(times.scheduledDeparture,times.actualDeparture)+' → '+actual(times.scheduledArrival,times.actualArrival)+' '+delayBadge(f)+'</p>':'')+'</div>':'')+
  '<button class="facts" data-action="'+(destination?'continuation':'divert')+'">'+(next?tr("Изменить продолжение"):destination?tr("Добавить продолжение"):tr("Указать запасной"))+'</button></section>';
 }
 

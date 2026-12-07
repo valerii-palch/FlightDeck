@@ -131,7 +131,7 @@ async function verifyFlightUpdates(language='ru'){
  check(form.elements.pax.value==='20'&&form.elements.baggageKg.value==='333'&&form.elements.cargoKg.value==='44'&&data.flights.length===count,'clear retains other steps and saved flights');
  savePlannerDraft(form);closeFlightPlanner();const draft=cloneEditing(data.flightDraft);await wait(40);
  data.flightDraft=JSON.parse(JSON.stringify(draft));requestNewFlight();check(!!byId('resumeFlightDraft')&&!!byId('newFlightDraft'),'reopening offers continue or new');
- byId('dialog').close();await wait(20);check(JSON.stringify(data.flightDraft)===JSON.stringify(draft),'cancel keeps saved draft');
+ closeFlightPlanner();await wait(20);check(JSON.stringify(data.flightDraft)===JSON.stringify(draft),'cancel keeps saved draft');
  requestNewFlight();byId('resumeFlightDraft').click();form=byId('editForm');
  check(form.elements.pax.value==='20'&&form.elements.baggageKg.value==='333','draft survives route clearing and resume');
  fill(form);byId('plannerNext').click();byId('plannerGenerate').click();
@@ -158,9 +158,9 @@ async function verifyFlightUpdates(language='ru'){
  check(!discardExpiredPlannerDraft(changed+plannerDraftLifetime-1)&&discardExpiredPlannerDraft(changed+plannerDraftLifetime),'serialized draft expires at the exact 12-hour boundary');
  data.flightDraft={...draft};delete data.flightDraft.lastEditedAt;
  requestNewFlight();check(byId('resumeFlightDraft'),'legacy draft without a timestamp remains available');
- const draftFooter=byId('dialog').querySelector('.controls');
+ const draftFooter=document.querySelector('#main .planner-draft-choice .controls');
  check(getComputedStyle(draftFooter).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(draftFooter).position!=='sticky','draft actions have no painted rectangle');
- byId('dialog').close();await wait(30);delete data.flightDraft;
+ closeFlightPlanner();await wait(30);delete data.flightDraft;
  page='home';render();document.getAnimations().forEach(a=>{if(Number.isFinite(a.effect?.getComputedTiming().endTime))a.finish();});await wait(30);check(document.querySelectorAll('.dashboard-flight-details > div').length===3,'three facts in one home row');
  const facts=[...document.querySelectorAll('.dashboard-flight-details > div')].map(e=>e.getBoundingClientRect());
  check(facts.every(r=>Math.abs(r.y-facts[0].y)<1),'one aligned row');

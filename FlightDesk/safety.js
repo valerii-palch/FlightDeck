@@ -89,7 +89,9 @@ function requestNewFlight(){
  discardExpiredPlannerDraft();
  const draft=data.flightDraft,owner=editingOwner();
  if(!draft||draft.owner!==owner||!Array.isArray(draft.fields)){editFlight();return;}
- openDialog('<h2 id="flightDraftTitle">'+tr('Черновик рейса')+'</h2><p>'+tr('Продолжить сохранённое заполнение или создать новый рейс?')+'</p><div class="controls"><button type="button" class="primary" id="resumeFlightDraft">'+tr('Продолжить заполнение')+'</button><button type="button" id="newFlightDraft">'+tr('Создать новый рейс')+'</button><button type="button" data-action="close">'+tr('Отмена')+'</button></div>','draft');
+ openFlightPlanner('<header class="section-heading planner-page-heading"><h1 id="flightEditorTitle" tabindex="-1">'+tr('Новый рейс')+'</h1></header>'+
+  '<section class="panel planner-draft-choice"><h2>'+tr('Черновик рейса')+'</h2><p>'+tr('Продолжить сохранённое заполнение или создать новый рейс?')+'</p>'+
+  '<div class="controls"><button type="button" class="primary" id="resumeFlightDraft">'+tr('Продолжить заполнение')+'</button><button type="button" id="newFlightDraft">'+tr('Создать новый рейс')+'</button><button type="button" data-action="cancel-planner">'+tr('Отмена')+'</button></div></section>');
  byId('resumeFlightDraft').onclick=()=>{
   if(editingOwner()!==owner)return;
   if(discardExpiredPlannerDraft()||!data.flightDraft)editFlight(null,false,{});

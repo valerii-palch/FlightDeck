@@ -2599,6 +2599,8 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
  --editor-light:var(--flight-editor-light); --editor-edge:var(--glass-border); --editor-card:var(--glass-inset);
 }
 #main .planner-page-heading { margin:0; }
+.planner-draft-choice { max-width:640px; align-self:start; }
+.planner-draft-choice .controls { flex-wrap:wrap; }
 #main[data-page="planner"] .flight-editor { min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:0; }
 #main[data-page="planner"] .flight-editor-body { padding:12px 0; align-content:start; }
 #main[data-page="planner"] .planner-steps,#main[data-page="planner"] .flight-editor-footer { padding-inline:0; }
