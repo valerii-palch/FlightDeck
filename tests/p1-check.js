@@ -56,7 +56,7 @@ async function verifyP1Scenarios(capture='cloud',language='ru'){
  check(data.flights[0].status==='Вылетел'&&!data.flights[0].ata&&data.flights[0].atd,'undo restores flight state and departure');
  check(data.flights[0].note==='Corrected note'&&JSON.stringify(data.flights[0].stages)===stagesBefore,'undo keeps independent corrections');
  const root={...makeFlight(),status:'Уход на запасной',diversionAirport:'USPP',atd:'00:15',ata:'00:30',continuation:{date:dateUTC(),std:'00:40',sta:'02:00',atd:'00:45',status:'Вылетел'}};
- data.flights=[root];selected=root.id;render();editActualFlight(continuationLeg(root),false,root);
+ data.flights=[root];selected=root.id;render();editActualFlight(root);
  const actual=byId('editForm');actual.elements.status.value='Выполнен';set(actual,'ataDate',displayDate(dateUTC()));set(actual,'ata','01:30');actual.requestSubmit();
  check(root.continuation.status==='Выполнен'&&!!completionUndoRecord(root),'continuation completion is undoable');
  undoCompletion(root.id);check(root.status==='Уход на запасной'&&root.ata==='00:30'&&root.continuation.status==='Вылетел'&&!root.continuation.ata,'inbound alternate data survives undo');

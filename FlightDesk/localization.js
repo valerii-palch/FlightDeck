@@ -609,6 +609,7 @@ const english = {
  "По участку": "Leg arrival",
  "Участок": "Leg",
  "Текущий участок": "Current leg",
+ "Укажи фактическое время прилёта.": "Enter the actual arrival time.",
  "Изменить участок": "Edit leg",
  "Самолёт в аэропорту": "Aircraft at",
  "Участки рейса": "Flight legs",

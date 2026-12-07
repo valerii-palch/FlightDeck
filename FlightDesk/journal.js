@@ -21,12 +21,15 @@ function physicalLegs(f) {
  if(f.continuation)legs.push(onwardLeg(f,f.continuation,legs.at(-1).arr));
  return legs;
 }
-function currentLegIndex(root){
- const legs=physicalLegs(root),last=legs.length-1;
+function storedFlightLegs(root){
+ return [root,...priorDiversions(root),...(root.continuation?[root.continuation]:[])];
+}
+function currentLegIndex(root,legs=physicalLegs(root)){
+ const last=legs.length-1;
  return last&&legs[last].status==='Отменен'?last-1:last;
 }
 function awaitingContinuation(root){
- const leg=physicalLegs(root)[currentLegIndex(root)];
+ const legs=physicalLegs(root),leg=legs[currentLegIndex(root,legs)];
  return isDiversion(leg)&&!!alternate(leg)&&legFlown(leg);
 }
 function legStatus(leg){
@@ -163,8 +166,6 @@ function boardRow(root,f,date,index,count) {
   (segment?' data-show-continuation aria-label="'+esc(label)+'"':' aria-label="'+label+'"')+'>→</button></td></tr>';
 }
 
-function rootDiversionCount(rows){return rows.filter(row=>isDiversion(row.leg)).length;}
-
 function boardRows() {
  const needle=journalQuery.trim().toLocaleLowerCase('ru').replace(/\s+/g,'');
  const matching=summaryFlights().filter(f=>{
@@ -183,7 +184,7 @@ function boardRows() {
    return {leg,date:Number.isFinite(departure)?new Date(departure).toISOString().slice(0,10):leg.date,departure};
   });
   const selected=dates.slice().reverse().find(entry=>!journalDate||entry.date===journalDate);
-  return selected&&{root:f,dates,...selected};
+  return selected&&{root:f,dates,count:legs.filter(isDiversion).length,...selected};
  }).filter(Boolean)
   .sort((a,b)=>b.date.localeCompare(a.date)||(b.departure||0)-(a.departure||0));
  if (!blocks.length) return `<p class="empty muted">${tr("Рейсы не найдены.")}</p>`;
@@ -195,8 +196,8 @@ function boardRows() {
  return [...groups].map(([date,items])=>'<div class="board-group"><table class="journal-table flight-board">'+
  '<caption>'+displayDate(date)+'</caption><colgroup><col><col><col><col><col><col><col><col></colgroup>'+
  `<thead><tr><th>${tr("Вылет UTC")}</th><th>${tr("Отправление")}</th><th>${tr("Назначение")}</th><th>${tr("Прилет UTC")}</th><th>${tr("Рейс")}</th><th>${tr("Борт")}</th><th>${tr("Статус")}</th><th></th></tr></thead>`+
- items.map(({root,dates})=>'<tbody'+(isDiversion(root)?' class="board-linked"':'')+'>'+
-  dates.map(({leg},index)=>boardRow(root,leg,date,index,rootDiversionCount(dates))).join('')+'</tbody>').join('')+'</table></div>').join('');
+ items.map(({root,dates,count})=>'<tbody'+(isDiversion(root)?' class="board-linked"':'')+'>'+
+  dates.map(({leg},index)=>boardRow(root,leg,date,index,count)).join('')+'</tbody>').join('')+'</table></div>').join('');
 }
 
 let journalQuery='', journalDate='', typeFilter='all';

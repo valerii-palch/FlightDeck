@@ -180,7 +180,7 @@ function nextStageButton(next){
 function advanceStage(key){
  const f=flight();
  if(!f||pendingStage(displayRouteLeg(f))?.[0]!==key)return;
- recordFlightStage(f.continuation||f,key,new Date().toISOString());
+ recordFlightStage(storedFlightLegs(f)[currentLegIndex(f)],key,new Date().toISOString());
  save();
  render();
  const target=document.querySelector('.preparation-next')||byId('preparationTitle');
@@ -293,10 +293,11 @@ function pilot() {
 }
 
 function displayRouteLeg(f) {
- return physicalLegs(f).at(currentLegIndex(f));
+ const legs=physicalLegs(f);
+ return legs[currentLegIndex(f,legs)];
 }
 function routeChain(f){
- const legs=physicalLegs(f),current=currentLegIndex(f),waiting=awaitingContinuation(f);
+ const legs=physicalLegs(f),current=currentLegIndex(f,legs),waiting=awaitingContinuation(f);
  return '<div class="route-stop-label">'+
   '<ol class="route-chain" tabindex="0" aria-label="'+esc(tr('Участки рейса'))+'">'+legs.map((leg,index)=>{
    const status=legStatus(leg),tone=statusColors[status]||'scheduled',active=index===current;

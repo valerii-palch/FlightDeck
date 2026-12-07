@@ -607,7 +607,7 @@ function bindLocalFlightTimes(form,endpoints){
 // Actual data is edited separately so the original schedule and payload remain intact.
 function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
  const legs=physicalLegs(root);
- const records=[root,...priorDiversions(root),...(root.continuation?[root.continuation]:[])];
+ const records=storedFlightLegs(root);
  const stored=records[index],existing=legs[index],next=legs[index+1],previous=legs[index-1];
  if(!stored||!existing)return;
  const historical=!!next;
@@ -686,9 +686,10 @@ function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
   const airportLabel=form.querySelector('[name="ata"]').closest('section').querySelector('h3');
   airportLabel.textContent=tr('Прилет')+' · '+(fields.status.value==='Уход на запасной'?arrivalCode():intended);
   byId('actualArrivalPreview').innerHTML='<p class="muted">'+tr('Прилет')+' · UTC</p>'+
-   '<strong>'+displayMoment(Number.isFinite(t.actualArrival)?t.actualArrival:estimate?t.estimatedArrival:t.scheduledArrival)+'</strong>'+
-   (estimate?' · '+tr('Расчётное'):'')+
-   (fields.status.value==='Уход на запасной'&&plannedLocal?'<small>'+tr('План')+' · Local · '+displayDateTime(plannedLocal)+'</small>':'');
+   '<small>'+tr('План')+' · '+displayMoment(t.scheduledArrival)+'</small>'+
+   (Number.isFinite(t.actualArrival)||estimate?'<br><strong>'+tr(estimate?'Расчётное':'Факт')+' · '+
+    displayMoment(estimate?t.estimatedArrival:t.actualArrival)+'</strong>':'')+
+   (fields.status.value==='Уход на запасной'&&plannedLocal?'<br><small>'+tr('План')+' · Local · '+displayDateTime(plannedLocal)+'</small>':'');
  };
  form.addEventListener('input',event=>{
   for(const name of ['ata','diversionAirport'])fields[name].setCustomValidity('');
@@ -700,11 +701,14 @@ function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
   event.preventDefault();
   const values=flightFormValues(form);
   if(!values||!form.reportValidity())return;
-  const currentRecords=[root,...priorDiversions(root),...(root.continuation?[root.continuation]:[])];
+  const currentRecords=storedFlightLegs(root);
   if(!data.flights.includes(root)||currentRecords[index]!==stored||currentRecords[index+1]!==records[index+1]){
    byId('dialog').close();notice(tr('Рейс изменился. Открой его снова.'));return;
   }
   const status=fields.status.value;
+  if((status==='Выполнен'||status==='Уход на запасной')&&legFlown(f)&&f.ata&&!values.ata){
+   fields.ata.setCustomValidity(tr('Укажи фактическое время прилёта.'));form.reportValidity();return;
+  }
   const code=status==='Уход на запасной'?resolveAirportInput(values.diversionAirport):'';
   if(status==='Уход на запасной'&&(code===intended||!code||code!==alternate(f)&&!airport(code))){
    fields.diversionAirport.setCustomValidity(tr('Выбери запасной аэропорт из каталога.'));form.reportValidity();return;

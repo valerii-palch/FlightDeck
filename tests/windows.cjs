@@ -93,7 +93,7 @@ async function testApplication() {
     assert.equal(await page.locator('#editForm [name=sta]').inputValue(), '01:15');
     assert.equal(await page.locator('#editForm [name=staDate]').inputValue(), '24.11.2026');
     assert.equal(await page.locator('[data-planner-clock]:visible').count(), 1);
-    assert.match(await page.locator('[data-utc-time]:visible').textContent(), /^\d{2}:\d{2}:\d{2} UTC$/);
+    assert.match(await page.locator('[data-utc-time]:visible').textContent(), /^\d{2}:\d{2} UTC$/);
     assert.match(await page.locator('[data-utc-date]:visible').textContent(), /^\d{2}\.\d{2}\.\d{4}$/);
     const identity = await page.locator('.planner-route-header > *').evaluateAll(elements =>
       elements.map(el => ({ x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth })));
