@@ -10,6 +10,7 @@ vm.runInContext(readFileSync(join(__dirname,'../FlightDesk/views.js'),'utf8') +
  const clockOn=(date,time)=>time?Date.parse(date+'T'+time+':00Z'):NaN;
  globalThis.choose=(rows)=>dashboardFlight(rows,clockOn('2026-11-27','12:00')).flight?.id;
  globalThis.setStatus=setFlightStatus;
+ globalThis.displayLeg=displayRouteLeg;
 `,context);
 const flight=(id,status,date='2026-11-27',extra={})=>({id,status,date,std:'10:00',sta:'13:00',...extra});
 const completed=flight('completed','Выполнен','2026-11-26');
@@ -47,4 +48,11 @@ test('latest completion uses final arrival including overnight continuation',()=
   continuation:flight('leg','Выполнен','2026-11-26',{std:'23:00',sta:'01:00',atd:'23:10',ata:'01:10'})
  });
  assert.equal(context.choose([completed,diverted]),'diverted');
+});
+
+test('a legacy planned continuation does not replace the inbound leg before landing',()=>{
+ const first=flight('old','Уход на запасной','2026-11-27',{dep:'HEGN',arr:'UUEE',diversionAirport:'USPP',atd:'10:00',
+  continuation:{date:'2026-11-27',std:'14:00',sta:'16:00',status:'Запланирован'}});
+ assert.equal(context.displayLeg(first).arr,'USPP');
+ assert.equal(context.displayLeg({...first,ata:'13:30'}).arr,'UUEE');
 });

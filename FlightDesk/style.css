@@ -2667,7 +2667,7 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
  white-space:nowrap; font-size:11px; color:var(--muted); border:1px solid transparent; border-radius:5px; }
 .route-chain li+li::before { content:"→"; color:var(--muted); }
 .route-chain-dot { width:5px; height:5px; border-radius:50%; border:1px solid currentColor; }
-.route-chain .complete,.route-chain .diverted { color:var(--fg); }
+.route-chain .complete,.route-chain .diverted { color:#edf4ff; }
 .route-chain :is(.complete,.diverted) .route-chain-dot { background:var(--green); border-color:var(--green); }
 .route-chain [aria-current] { border-color:var(--glass-border); background:var(--control-glass); color:var(--blue); }
 .route-chain .route-chain-description { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }

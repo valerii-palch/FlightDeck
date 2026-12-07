@@ -26,6 +26,7 @@ function storedFlightLegs(root){
 }
 function currentLegIndex(root,legs=physicalLegs(root)){
  const last=legs.length-1;
+ if(last&&!alternateLanded(root))return 0;
  return last&&legs[last].status==='Отменен'?last-1:last;
 }
 function awaitingContinuation(root){
