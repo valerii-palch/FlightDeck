@@ -77,7 +77,7 @@ async function testApplication() {
     await page.locator('[data-action=new]').click();
     const tabs = page.locator('[data-step-indicator]:visible');
     const activeStep = () => page.locator('[data-flight-step]:visible').getAttribute('id');
-    const wizardSize = () => page.locator('#dialog').evaluate(el => [el.offsetWidth, el.offsetHeight]);
+    const wizardSize = () => page.locator('#main[data-page=planner]').evaluate(el => [el.offsetWidth, el.offsetHeight]);
     const initialWizardSize = await wizardSize();
     for (const tab of [1, 2]) {
       await tabs.nth(tab).click();

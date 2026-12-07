@@ -1838,7 +1838,7 @@ body[data-input-mode="keyboard"] :is(button,[role="button"]):focus-visible { out
 .fleet-group>small { display:block; margin:0 0 12px; color:var(--muted); font-size:13px; font-weight:600; }
 .fleet-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px; }
 .fleet-tabs button { min-height:54px; padding:12px 14px; border-radius:14px; text-align:left; font-size:14px; border:1px solid var(--glass-border); }
-.fleet-tabs button[aria-pressed="true"] { background:linear-gradient(130deg,rgba(var(--theme-rgb),.3),rgba(var(--theme-rgb),.1)); border-color:rgb(var(--theme-rgb)); box-shadow:inset 3px 0 rgb(var(--theme-rgb)); }
+.fleet-tabs button[aria-pressed="true"] { background:rgba(var(--theme-rgb),.22); border-color:rgb(var(--theme-rgb)); box-shadow:inset 3px 0 rgb(var(--theme-rgb)); }
 .tile-map-pictures { filter:invert(1) hue-rotate(180deg) saturate(.65) brightness(.85); }
 .achievement-mark { display:grid; place-items:center; flex:none; width:64px; height:64px; border:1px solid var(--glass-border); border-radius:50%; background:var(--control-glass); font-size:34px; color:var(--muted); }
 .achievement-mark svg { width:34px; height:34px; }
@@ -2567,6 +2567,7 @@ main[data-page="home"] .dashboard-flight-actions:has(.flight-next) { grid-templa
 #main[data-page="home"] .dashboard-link:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 
 body :is(.panel,.fleet-group,.catalog-country) { backdrop-filter:blur(16px); }
+body dialog[data-layout="settings"] { background:var(--settings-surface); }
 body :is(.panel,.fleet-group,.catalog-country,dialog) :is(.panel,.metric,.route-detail,.aviation-weather,.flight-editor-section,.aircraft-spec-tile,.profile-stat-tile,.settings-section,.weather-tile,.planner-load-values>div,.achievement) {
  background:var(--glass-inset); backdrop-filter:none; border-color:var(--glass-border);
 }
@@ -2611,6 +2612,12 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
 @media(max-height:740px) {
  #main[data-page="planner"] { gap:6px; }
  #main[data-page="planner"] .flight-editor-body { padding-block:6px; }
+ #main[data-page="planner"] .planner-load-content {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  grid-template-rows:auto auto auto auto;
+ }
+ #main[data-page="planner"] .planner-load-content > :not(.planner-utc,#plannerGenerate) { grid-column:1/-1; }
+ #main[data-page="planner"] .planner-load-content .planner-utc { flex-wrap:wrap; }
  #planner-actual .flight-editor-section { padding:7px 9px; }
 }
 

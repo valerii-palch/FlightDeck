@@ -64,6 +64,10 @@ async function verifyFlightLayout(theme, captureIndex=2) {
    }
   }
  }
+ page='fleet';render();
+ for(const surface of document.querySelectorAll('.fleet-group, .fleet-tabs button')){
+  check(getComputedStyle(surface).backgroundImage==='none','flat fleet surface '+theme);
+ }
  // Leave the requested flight status on screen for native screenshot inspection.
  data.flights=[{...base,...cases[captureIndex]}];page='home';render();
  await new Promise(resolve=>setTimeout(resolve,2700));
