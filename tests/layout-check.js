@@ -21,6 +21,8 @@ async function verifyFlightLayout(theme, captureIndex=2) {
  const verify=()=>{
   const endpoints=[...document.querySelectorAll('#main .flight-route-summary .route-summary-endpoint')];
   check(endpoints.length===2,'two endpoints');
+  const number=document.querySelector('.flight-summary-number');
+  check(number&&parseFloat(getComputedStyle(number).fontSize)>=25,'flight number is the dominant heading');
   for(const selector of [':scope>small:first-child','.flight-time-stack strong','.route-local','.route-city','.code',':scope>small:last-child']) {
    const rects=endpoints.map(e=>e.querySelector(selector).getBoundingClientRect());
    check(near(rects[0].top,rects[1].top),'shared row '+selector);
