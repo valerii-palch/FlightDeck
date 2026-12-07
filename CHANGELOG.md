@@ -1,5 +1,59 @@
 # История выпусков
 
+## v0.7.0
+
+### Что изменилось с 0.6.0
+
+- Выполнен редизайн карточки рейса и главного экрана.
+- Обновлены верхняя панель, шрифты и матовое оформление.
+- Поздний вылет и прилёт выделены жёлтым, ранний и точный — зелёным.
+- Действия рейса перенесены в верхнюю часть Полётного центра.
+- Улучшена читаемость статусов в журнале.
+- Добавление рейса открывается на отдельной странице.
+- Черновик восстанавливается после перезапуска и хранится 12 часов после последней правки.
+- Фактическое время можно заполнить по плану и изменить в UTC или Local.
+- Время окончания посадки автоматически подставляется через 20 минут после начала.
+- Исправлено повторное предложение добавить обратный рейс.
+- Погода по маршруту дополнена прогнозом, исходными сводками и копированием.
+- Последняя доступная погода сохраняется для просмотра без интернета.
+- Аэропорты открываются на отдельных страницах. Каталог запоминает поиск и позицию.
+- Обновлены карточки и характеристики самолётов, схемы салонов, хабы и профиль.
+- Улучшена случайная и ручная загрузка пассажиров, багажа и груза.
+- Количество топлива можно ввести при записи заправки. Вес пересчитывается после сохранения.
+- В профиле появился общий итог перевезённых пассажиров и пять достижений.
+- Добавлен ручной выбор темы.
+- Улучшены заставка и обучение с учётом настройки уменьшения движения.
+- Окно подстраивается под экран. На Mac сохранён полный экран, на Windows появилась кнопка закрытия.
+- Исправлен вылет приложения при закрытии окна на Mac.
+- Заметки об обновлении показываются на языке интерфейса.
+
+### English
+
+#### What changed since 0.6.0
+
+- Redesigned the flight card and Home screen.
+- Updated the toolbar, number fonts, and frosted glass appearance.
+- Late departures and arrivals appear in yellow. Early and on-time events appear in green.
+- Flight actions moved to the top of Flight Center.
+- Made flight statuses easier to read in the logbook.
+- New flights open on a dedicated page.
+- Drafts survive a restart and expire 12 hours after the last edit.
+- Actual times can start from the schedule and be edited in UTC or local time.
+- Boarding closes 20 minutes after it starts by default.
+- Fixed repeated prompts to add a return flight.
+- Route weather includes forecasts and original reports you can copy.
+- The last available airport weather is saved for offline viewing.
+- Airports have dedicated pages. The catalog remembers your search and position.
+- Updated aircraft cards and specifications, cabin diagrams, hubs, and the profile.
+- Improved automatic and manual entry of passengers, baggage, and cargo.
+- Fuel can be recorded with refueling. Aircraft weight updates after you save.
+- The profile shows total passengers carried and five passenger milestones.
+- Added manual theme selection.
+- Improved startup and the tutorial, with support for Reduce Motion.
+- The window adapts to your screen. Mac keeps full screen, and Windows has a close button.
+- Fixed a Mac crash when closing the window.
+- Update notes follow the app language.
+
 ## v0.6.0
 
 ### Что изменилось с 0.5.0
