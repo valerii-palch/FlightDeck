@@ -352,7 +352,8 @@ async function testApplication() {
     });
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/fleet.png')});
     await page.evaluate(()=>{page='pilot';render();});
-    assert.equal(await page.locator('.achievement-mark svg').count(),7);
+    assert.equal(await page.locator('.achievement:not(.passenger-achievement) .achievement-mark svg').count(),7);
+    assert.equal(await page.locator('.passenger-achievement progress').count(),5);
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/achievements.png')});
     await page.evaluate(()=>{
       const base=data.flights[0];
