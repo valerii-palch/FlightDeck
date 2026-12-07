@@ -1838,7 +1838,7 @@ body[data-input-mode="keyboard"] :is(button,[role="button"]):focus-visible { out
 .fleet-group>small { display:block; margin:0 0 12px; color:var(--muted); font-size:13px; font-weight:600; }
 .fleet-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:9px; }
 .fleet-tabs button { min-height:54px; padding:12px 14px; border-radius:14px; text-align:left; font-size:14px; border:1px solid var(--glass-border); }
-.fleet-tabs button[aria-pressed="true"] { background:rgba(var(--theme-rgb),.22); border-color:rgb(var(--theme-rgb)); box-shadow:inset 3px 0 rgb(var(--theme-rgb)); }
+#main .fleet-tabs button[aria-pressed="true"] { background:rgba(var(--theme-rgb),.22); border-color:rgb(var(--theme-rgb)); box-shadow:inset 3px 0 rgb(var(--theme-rgb)); }
 .tile-map-pictures { filter:invert(1) hue-rotate(180deg) saturate(.65) brightness(.85); }
 .achievement-mark { display:grid; place-items:center; flex:none; width:64px; height:64px; border:1px solid var(--glass-border); border-radius:50%; background:var(--control-glass); font-size:34px; color:var(--muted); }
 .achievement-mark svg { width:34px; height:34px; }
@@ -2549,7 +2549,9 @@ body[data-daylight="day"] .window-controls .window-right .icon-button { border-c
 body dialog[data-layout="draft"] > .controls { flex-wrap:wrap; margin-bottom:0; }
 
 main[data-page="home"] .dashboard-grid { align-items:stretch; gap:var(--dashboard-gap,12px); }
-main[data-page="home"] .dashboard-grid > .dashboard-latest { align-self:stretch; align-content:space-between; padding:var(--dashboard-padding,18px); }
+main[data-page="home"] .dashboard-grid > .dashboard-latest {
+ align-self:stretch; align-content:space-between; grid-template-columns:minmax(0,1fr); padding:var(--dashboard-padding,18px);
+}
 main[data-page="home"] .dashboard-grid > .dashboard-latest:not(:has(.flight-summary-heading)) { align-content:start; }
 main[data-page="home"] .dashboard-secondary .dashboard-card {
  flex:1 0 auto; justify-content:center; padding:var(--dashboard-padding,18px);
@@ -2562,7 +2564,7 @@ main[data-page="home"] .dashboard-flight-actions:has(.flight-next) { grid-templa
  white-space:normal; overflow-wrap:anywhere; border:0; background:none; box-shadow:none;
  cursor:pointer; transition:color .18s ease,text-shadow .18s ease;
 }
-#main[data-page="home"] .dashboard-link.flight-open { display:inline; }
+#main[data-page="home"] .dashboard-link.flight-open { display:block; max-width:100%; }
 #main[data-page="home"] .dashboard-link:hover { color:var(--blue); text-shadow:0 0 12px rgba(var(--theme-rgb),.28); }
 #main[data-page="home"] .dashboard-link:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 
@@ -2578,9 +2580,9 @@ body :is(.clock,.time,.board-time,.flight-time-stack del,.toolbar-utc,.planner-u
  font-family:Arial,system-ui,sans-serif; font-variant-numeric:tabular-nums; font-feature-settings:"tnum","zero" 0;
 }
 #main .flight-summary .flight-summary-number span {
- display:inline-block; max-width:89%; transform:scaleX(1.12); transform-origin:left;
+ display:inline-block; max-width:100%; transform:scaleX(1.12); transform-origin:left;
 }
-#main .flight-summary .flight-summary-number { font-weight:850; letter-spacing:-.025em; }
+#main .flight-summary .flight-summary-number { font-weight:850; letter-spacing:-.025em; max-width:89%; }
 body :is(.board-time,.flight-time-stack,.flight-hero .clock,.continuation-panel) .good,body .clock.good { color:#a2e8c9; }
 body :is(.board-time,.flight-time-stack,.flight-hero .clock,.continuation-panel) .late,body .clock.late { color:#ffdc9b; }
 body :is(.flight-badges,.flight-summary-badges) .badge {

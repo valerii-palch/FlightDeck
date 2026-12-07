@@ -24,6 +24,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
   check(endpoints.length===2,'two endpoints');
   const number=document.querySelector('.flight-summary-number');
   check(number&&parseFloat(getComputedStyle(number).fontSize)>=25,'flight number is the dominant heading');
+  check(number.offsetHeight<=parseFloat(getComputedStyle(number).lineHeight)+1,'standard flight number fits on one line');
   for(const selector of [':scope>small:first-child','.flight-time-stack strong','.route-local','.route-city','.code',':scope>small:last-child']) {
    const rects=endpoints.map(e=>e.querySelector(selector).getBoundingClientRect());
    check(near(rects[0].top,rects[1].top),'shared row '+selector);
@@ -66,7 +67,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
  }
  page='fleet';render();
  for(const surface of document.querySelectorAll('.fleet-group, .fleet-tabs button')){
-  check(getComputedStyle(surface).backgroundImage==='none','flat fleet surface '+theme);
+  check(getComputedStyle(surface).backgroundImage==='none','flat fleet surface '+theme+' · '+surface.className);
  }
  // Leave the requested flight status on screen for native screenshot inspection.
  data.flights=[{...base,...cases[captureIndex]}];page='home';render();
