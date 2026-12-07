@@ -191,7 +191,7 @@ function cloudDiffValue(value,path=''){
  if(key==='status')return tr(String(value));
  if(key==='hubLevel'&&[0,1,2].includes(Number(value)))return tr(['Не является хабом','Хаб первого уровня','Хаб второго уровня'][Number(value)]);
  if(['date','staDate','atdDate','ataDate'].includes(key)&&/^\d{4}-\d{2}-\d{2}$/.test(value))return displayDate(value);
- if(path.startsWith('stages.')&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value))return displayDate(value.slice(0,10))+' '+value.slice(11,-1)+' UTC';
+ if(path.startsWith('stages.')&&/^\d{4}-\d{2}-\d{2}T.*Z$/.test(value))return displayDateTime(value)+' UTC';
  return String(value);
 }
 const cloudFieldLabels={takeoffFuelKg:'Топливо при взлёте, кг',landingFuelKg:'Топливо при посадке, кг',status:'Статус',date:'Дата',std:'Вылет по плану UTC',sta:'Прилет по плану UTC',staDate:'Дата прилета UTC',

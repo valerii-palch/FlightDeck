@@ -79,16 +79,23 @@ function arrivalDelay(f) {
  const times=flightTimes(f);
  return Math.round((destinationArrival(f,times)-times.scheduledArrival)/minute);
 }
+function legArrivalDelay(leg){
+ const {scheduledArrival,actualArrival}=flightTimes(leg);
+ if(preflightStatuses.includes(leg.status)||leg.status==='Отменен')return NaN;
+ return Math.round((actualArrival-scheduledArrival)/minute);
+}
 function delayBadge(f) {
- const difference=arrivalDelay(f);
+ return arrivalDifferenceBadge(arrivalDelay(f),isDiversion(f)?'По рейсу':'');
+}
+function arrivalDifferenceBadge(difference,scope='') {
  if(!difference) return '';
- const minutes=Math.abs(difference);
+ const minutes=Math.abs(difference),prefix=scope?tr(scope)+' · ':'';
  if(appLanguage()==='en'){
   const unit=minutes===1?'minute':'minutes';
-  return '<span class="badge '+(difference>0?'late':'good')+'">'+minutes+' '+unit+(difference>0?' late':' early')+'</span>';
+  return '<span class="badge '+(difference>0?'late':'good')+'">'+prefix+minutes+' '+unit+(difference>0?' late':' early')+'</span>';
  }
  const unit={one:'минуту',few:'минуты',many:'минут'}[new Intl.PluralRules('ru').select(minutes)]||'минут';
- return '<span class="badge '+(difference>0?'late':'good')+'">'+(difference>0?'Задержка на ':'Раньше на ')+minutes+' '+unit+'</span>';
+ return '<span class="badge '+(difference>0?'late':'good')+'">' +prefix+(difference>0?'Задержка на ':'Раньше на ')+minutes+' '+unit+'</span>';
 }
 function journalStatus(f) {
  if (f.status==='Отменен'||preflightStatuses.includes(f.status)) return f.status;
@@ -99,7 +106,8 @@ function journalStatus(f) {
  }
  return f.ata ? 'Выполнен' : f.status;
 }
-const statusBadge = f => '<span class="badge '+(statusColors[journalStatus(f)]||'scheduled')+'">'+esc(tr(journalStatus(f)))+'</span>';
+const badgeForStatus = status => '<span class="badge '+(statusColors[status]||'scheduled')+'">'+esc(tr(status))+'</span>';
+const statusBadge = f => badgeForStatus(journalStatus(f));
 const flightNumber = f => esc(f.number?formatFlightNumber(f.number):tr("Без номера"));
 function flightTable(rows) {
  return `<div class="table-wrap"><table class="journal-table flight-summary-table"><thead><tr><th>${tr("Дата UTC")}</th><th>${tr("Рейс")}</th><th>${tr("Борт")}</th><th>${tr("Маршрут")}</th><th>${tr("Статус")}</th><th></th></tr></thead><tbody>`+
@@ -285,9 +293,19 @@ function pilot() {
 }
 
 function displayRouteLeg(f) {
- const next=continuationLeg(f);
- if(next&&alternateLanded(f)&&next.status!=='Отменен')return next;
- return isDiversion(f)?{...f,arr:alternate(f)||f.arr}:f;
+ return physicalLegs(f).at(currentLegIndex(f));
+}
+function routeChain(f){
+ const legs=physicalLegs(f),current=currentLegIndex(f),waiting=awaitingContinuation(f);
+ return '<div class="route-stop-label">'+
+  '<ol class="route-chain" tabindex="0" aria-label="'+esc(tr('Участки рейса'))+'">'+legs.map((leg,index)=>{
+   const status=legStatus(leg),tone=statusColors[status]||'scheduled',active=index===current;
+   const route=(index===0?leg.dep+' → ':'')+leg.arr;
+   const label=[leg.dep+' → '+leg.arr,tr(status),active?tr('Текущий участок'):''].filter(Boolean).join(' · ');
+   return '<li class="'+tone+'"'+(active?' aria-current="step"':'')+' title="'+esc(label)+'"><span class="route-chain-dot" aria-hidden="true"></span>'+
+    '<span>'+esc(route)+'</span><span class="route-chain-description">'+esc(label)+'</span></li>';
+  }).join('')+(legs.at(-1).arr!==f.arr?'<li class="scheduled"><span class="route-chain-dot" aria-hidden="true"></span><span>'+esc(f.arr)+'</span><span class="route-chain-description">'+tr('Конечный пункт')+'</span></li>':'')+'</ol>'+
+  '<small>'+esc(waiting?tr('Самолёт в аэропорту')+' '+legs[current].arr+' · '+tr('Ожидает продолжения'):tr(legStatus(legs[current]))+' · '+legs[current].dep+' → '+legs[current].arr)+'</small></div>';
 }
 function routeLocalTime(code,stamp,date,arriving) {
  const local=airportLocalStamp(code,stamp);
@@ -331,7 +349,7 @@ function flightRouteSummary(f) {
    <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b></h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Подробнее')}</button>`:''}</div>
    ${weatherPanel(code,{route:true,placeholder:true,at:historical?null:estimated?times.estimatedArrival:planned,historical})}</section>`).join('');
  return '<div class="flight-route-summary">'+endpoint(endpoints[0])+rail+endpoint(endpoints[1])+'</div>'+
-  (stop?'<p class="route-stop-label">'+(awaitingContinuation(f)?tr('Ожидает продолжения')+' · '+esc(leg.arr)+' · ':'')+tr('Конечный пункт')+' · '+esc(f.arr)+'</p>':'')+
+  (stop?routeChain(f):'')+
   `<div class="route-weather-grid" aria-label="${tr('Погода')}">${weather}</div>`;
 }
 function routeDisplayDuration(f,now=Date.now()) {

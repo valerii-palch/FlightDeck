@@ -1,5 +1,19 @@
 # История выпусков
 
+## v0.7.2
+
+- Участки рейса снова видны в журнале, а полный маршрут — на главной.
+- Общая задержка и задержка отдельных участков подписаны отдельно.
+- Исправлено отображение дат, времени и цветных плашек.
+- Можно исправить время выполненного участка в истории рейса.
+
+### English
+
+- Flight legs are visible in the logbook again, and the full route is on the home screen.
+- Overall and individual leg delays are labelled separately.
+- Fixed the display of dates, times and coloured status badges.
+- You can correct the times of a completed leg in the flight history.
+
 ## v0.7.1
 
 - После посадки на запасном можно запланировать следующий участок рейса.

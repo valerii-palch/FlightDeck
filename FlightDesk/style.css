@@ -494,7 +494,7 @@ dialog { max-height:calc(100dvh - 24px); overflow:auto; }
 .board-city { font-size:clamp(14px,1.4vw,19px); }
 .board-aircraft { font-size:13px; }
 .board-aircraft small { display:block; color:var(--muted); font-size:11px; margin-top:4px; }
-.flight-board .badge { font-size:12px; white-space:nowrap; }
+.flight-board .badge { font-size:12px; white-space:normal; }
 .map-link { color:var(--blue); font-size:13px; line-height:1.4; }
 @media(min-width:721px) {
  .shell { grid-template-rows:var(--window-toolbar-height) minmax(0,1fr); }
@@ -701,6 +701,12 @@ button:not(.icon-button,.sidebar-sync), input:not([type="checkbox"],[type="radio
 .flight-board td:last-child { padding-inline:2px; }
 .flight-board td:last-child button { width:100%; padding-inline:1px; }
 .flight-board tbody td { vertical-align:top; }
+.flight-board .board-linked { border-inline-start:3px solid var(--blue); }
+.flight-board .board-time strong { white-space:normal; }
+.flight-board .flight-kind { white-space:normal; }
+.badge { max-width:100%; overflow-wrap:anywhere; background-clip:padding-box; }
+.editor-leg { display:block; font-size:.65em; color:var(--muted); margin-top:4px; }
+.segment-edit { margin-top:4px; }
 .board-city,.board-original { display:block; white-space:normal; overflow-wrap:anywhere; }
 .board-original,.segment-history-row small { color:var(--muted); }
 .segment-history { padding:0; list-style:none; }
@@ -2410,9 +2416,9 @@ body .planner-seat-map { padding:8px; }
 }
 .flight-summary-badges {
  display:flex; align-items:stretch; max-width:100%; overflow-wrap:anywhere;
- width:fit-content; border:1px solid var(--glass-border); border-radius:var(--radius-control); background:var(--control-glass);
+ width:fit-content; border:1px solid var(--glass-border); border-radius:var(--radius-control); background:var(--control-glass); overflow:hidden; isolation:isolate;
 }
-#main .flight-summary-badges .badge { display:grid; align-items:center; padding:5px 9px; font-size:clamp(11px,1.4cqi,14px); background:none; border:0; border-radius:0; white-space:normal; }
+#main .flight-summary-badges .badge { display:grid; align-items:center; padding:5px 9px; font-size:clamp(11px,1.4cqi,14px); background:none; border:0; border-radius:0; white-space:normal; min-width:0; }
 #main .flight-summary-badges .badge + .badge { border-inline-start:1px solid var(--glass-border); }
 
 #main .flight-summary .flight-route-summary {
@@ -2652,3 +2658,16 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
  main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,1fr); }
  .dashboard-secondary { grid-column:1; grid-row:auto; }
 }
+
+
+.route-chain { display:flex; gap:4px; align-items:center; justify-content:safe center; overflow:auto;
+ list-style:none; margin:0; padding:2px; min-width:0; scrollbar-width:thin; overscroll-behavior-inline:contain; }
+.route-stop-label > small { display:block; color:var(--muted); font-size:11px; }
+.route-chain li { flex:0 0 auto; display:flex; align-items:center; gap:4px; padding:2px 4px;
+ white-space:nowrap; font-size:11px; color:var(--muted); border:1px solid transparent; border-radius:5px; }
+.route-chain li+li::before { content:"→"; color:var(--muted); }
+.route-chain-dot { width:5px; height:5px; border-radius:50%; border:1px solid currentColor; }
+.route-chain .complete,.route-chain .diverted { color:var(--fg); }
+.route-chain :is(.complete,.diverted) .route-chain-dot { background:var(--green); border-color:var(--green); }
+.route-chain [aria-current] { border-color:var(--glass-border); background:var(--control-glass); color:var(--blue); }
+.route-chain .route-chain-description { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }

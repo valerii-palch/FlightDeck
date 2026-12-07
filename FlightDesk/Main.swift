@@ -582,7 +582,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
     private func reviewDensity(_ sizeIndex: Int = 0, _ viewIndex: Int = 0) {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let fullViews = ["diversion-journal","diversion-history","home","center","flight-weather","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
+        let fullViews = ["diversion-journal","diversion-history","home-full-route","completed-badges","home","center","flight-weather","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
         let views = sizeIndex < 2 ? fullViews : ["home","center","flight-weather","planner","loading","loading-a350","loading-b777","settings","login","theme-morning","theme-day","theme-evening","theme-night"]
         if sizeIndex == 3 {
             lockWindowedSize()
@@ -659,7 +659,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try png.write(to: folder.appendingPathComponent(name + ".png"))
-                let releasePreview = ["density-0-diversion-journal","density-0-diversion-history","density-0-home", "density-0-journal", "density-0-actual", "density-0-fleet"].contains(name)
+                let releasePreview = ["density-0-diversion-journal","density-0-home-full-route","density-0-completed-badges","density-0-diversion-history","density-0-home", "density-0-journal", "density-0-actual", "density-0-fleet"].contains(name)
                 if releasePreview || name.hasPrefix("mac-flight-updates-") || name == "mac-intro-failure" || ["density-1-home", "density-1-loading-b777", "density-0-planner"].contains(name) {
                     let width: CGFloat = releasePreview ? 1200 : 720
                     let size = NSSize(width: width, height: width * image.size.height / image.size.width)
@@ -873,7 +873,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           check(routeProgress(diversion)===100 && flown(diversion), 'final destination reached');
           check(completedRoutes([diversion]).routes[0].codes.join('/') === 'USPP/UUEE', 'map retains scheduled endpoints');
           document.querySelector('[data-page=journal]').click();
-          check(document.querySelectorAll('.flight-board tbody tr').length===1 && !document.querySelector('.board-original') && document.querySelector('.diversion-count'), 'one journal row and final destination');
+          check(document.querySelectorAll('.flight-board tbody tr').length===2 && document.querySelector('.board-original') && document.querySelector('.diversion-count'), 'grouped legs and original destination');
           const board=document.querySelector('.board-panel');
           check(board.scrollWidth<=board.clientWidth+1, 'logbook fits viewport');
           document.querySelector('[data-page=pilot]').click();

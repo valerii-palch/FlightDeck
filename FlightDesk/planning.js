@@ -354,7 +354,7 @@ function bindPlanningSteps(form){
   if(!clock)return;
   const now=new Date().toISOString();
   clock.dateTime=now;
-  clock.querySelector('[data-utc-time]').textContent=now.slice(11,19)+' UTC';
+  clock.querySelector('[data-utc-time]').textContent=now.slice(11,16)+' UTC';
   clock.querySelector('[data-utc-date]').textContent=displayDate(now.slice(0,10));
  };
  const update=()=>{
@@ -605,7 +605,12 @@ function bindLocalFlightTimes(form,endpoints){
 }
 
 // Actual data is edited separately so the original schedule and payload remain intact.
-function editActualFlight(existing,divert=false,parent=null) {
+function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
+ const legs=physicalLegs(root);
+ const records=[root,...priorDiversions(root),...(root.continuation?[root.continuation]:[])];
+ const stored=records[index],existing=legs[index],next=legs[index+1],previous=legs[index-1];
+ if(!stored||!existing)return;
+ const historical=!!next;
  const f={...existing,status:divert?'Уход на запасной':existing.status};
  const times=flightTimes(f);
  const dateInput=(name,value)=>dateField(name,value||'',false);
@@ -621,30 +626,30 @@ function editActualFlight(existing,divert=false,parent=null) {
    '<label>'+tr('Местная дата')+dateInput(key+'LocalDate',local.slice(0,10))+'</label>'+
    '<label>'+tr('Местное время')+timeInput(key+'Local',local.slice(11))+'</label></div></section>';
  };
- const intended=parent?.arr||f.arr;
+ const intended=root.arr;
  const arrivalCode=()=>resolveAirportInput(form.elements.diversionAirport.value)||intended;
- const originalRecord=parent?.continuation;
- openDialog('<header class="flight-editor-header"><h2 id="flightEditorTitle">'+tr('Фактические данные')+' · '+flightNumber(f)+'</h2>'+
+ openDialog('<header class="flight-editor-header"><h2 id="flightEditorTitle">'+tr('Фактические данные')+' · '+flightNumber(f)+
+  (isDiversion(root)?'<small class="editor-leg">'+tr('Участок')+' '+(index+1)+' · '+esc(f.dep)+' → '+esc(f.arr)+'</small>':'')+'</h2>'+
   '<button type="button" class="icon-button" data-action="close" aria-label="'+tr('Закрыть')+'">'+toolbarIcon('close')+'</button></header>'+
   '<form id="editForm" class="editor flight-editor actual-editor"><div class="flight-editor-body">'+
   '<section class="flight-editor-section"><div class="flight-editor-fields"><label>'+tr('Статус')+
-  '<select name="status">'+statuses.map(s=>option(s,tr(s),f.status)).join('')+'</select></label>'+
-  '<label id="actualAlternate">'+tr('Фактический запасной ICAO')+'<input name="diversionAirport" list="alternateChoices" data-code="airport" maxlength="4" value="'+esc(alternate(f))+'"><datalist id="alternateChoices">'+orderedAirports().filter(a=>a.icao!==intended).map(a=>option(a.icao,airportCity(a.icao))).join('')+'</datalist></label></div></section>'+
+  '<select name="status"'+(historical?' disabled':'')+'>'+statuses.map(s=>option(s,tr(s),f.status)).join('')+'</select></label>'+
+  '<label id="actualAlternate">'+tr('Фактический запасной ICAO')+'<input name="diversionAirport" list="alternateChoices" data-code="airport" maxlength="4" '+(historical?'readonly ':'')+'value="'+esc(alternate(f))+'"><datalist id="alternateChoices">'+orderedAirports().filter(a=>a.icao!==intended).map(a=>option(a.icao,airportCity(a.icao))).join('')+'</datalist></label></div></section>'+
   side('atd',f.dep,'Вылет')+side('ata',isDiversion(f)?alternate(f)||f.arr:f.arr,'Прилет')+
   '<section class="flight-editor-section"><div id="actualArrivalPreview"></div></section></div>'+
   '<footer class="flight-editor-footer"><button type="button" data-action="close">'+tr('Отмена')+'</button>'+
   '<button type="submit" id="plannerSave" class="primary">'+tr('Сохранить')+'</button></footer></form>','flight');
  const form=byId('editForm'), fields=form.elements;
- if(parent){
+ if(index>0&&!historical){
   const button=document.createElement('button');
   button.type='button';button.id='removeContinuation';button.textContent=tr('Удалить продолжение');
   form.querySelector('footer').prepend(button);
   button.onclick=()=>{
    if(button.dataset.confirmed!=='true'){button.dataset.confirmed='true';button.textContent=tr('Подтвердить удаление');return;}
-   if(parent.continuation!==originalRecord)return;
-   const history=priorDiversions(parent);
-   if(history.length){parent.continuation=history.at(-1);parent.divertedLegs=history.slice(0,-1);}
-   else delete parent.continuation;
+   if(root.continuation!==stored)return;
+   const history=priorDiversions(root);
+   if(history.length){root.continuation=history.at(-1);root.divertedLegs=history.slice(0,-1);}
+   else delete root.continuation;
    save();byId('dialog').close();render();
   };
  }
@@ -653,7 +658,7 @@ function editActualFlight(existing,divert=false,parent=null) {
  const sync=event=>{
   const name=event?.target.name;
   for(const key of ['atd','ata']){
-   const code=key==='atd'?f.dep:fields.status.value==='Уход на запасной'?arrivalCode():f.arr;
+   const code=key==='atd'?f.dep:fields.status.value==='Уход на запасной'?arrivalCode():intended;
    const local=fields[key+'Local'],localDate=fields[key+'LocalDate'];
    fields[key+'Date'].required=!!fields[key].value;
    const valid=validAirportTimezone(airportInfo(code)?.timezone);
@@ -681,45 +686,45 @@ function editActualFlight(existing,divert=false,parent=null) {
   const airportLabel=form.querySelector('[name="ata"]').closest('section').querySelector('h3');
   airportLabel.textContent=tr('Прилет')+' · '+(fields.status.value==='Уход на запасной'?arrivalCode():intended);
   byId('actualArrivalPreview').innerHTML='<p class="muted">'+tr('Прилет')+' · UTC</p>'+
-   flightTimeStack(t.scheduledArrival,estimate?t.estimatedArrival:t.actualArrival,f.date,false,estimate)+
-   (fields.status.value==='Уход на запасной'&&plannedLocal?'<small>'+tr('План')+' · Local · '+esc(plannedLocal.replace('T',' '))+'</small>':'');
+   '<strong>'+displayMoment(Number.isFinite(t.actualArrival)?t.actualArrival:estimate?t.estimatedArrival:t.scheduledArrival)+'</strong>'+
+   (estimate?' · '+tr('Расчётное'):'')+
+   (fields.status.value==='Уход на запасной'&&plannedLocal?'<small>'+tr('План')+' · Local · '+displayDateTime(plannedLocal)+'</small>':'');
  };
- form.addEventListener('input',event=>{event.target.setCustomValidity?.('');sync(event);});
+ form.addEventListener('input',event=>{
+  for(const name of ['ata','diversionAirport'])fields[name].setCustomValidity('');
+  event.target.setCustomValidity?.('');sync(event);
+ });
  form.addEventListener('change',sync);
  sync();
  form.onsubmit=event=>{
   event.preventDefault();
   const values=flightFormValues(form);
   if(!values||!form.reportValidity())return;
-  const patch=Object.fromEntries(['atd','ata','atdDate','ataDate'].map(k=>[k,values[k]]));
-  if(patch.atd&&!patch.atdDate||patch.ata&&!patch.ataDate)return;
-  const result={...f,...patch};
-  {
-   result.diversionAirport=values.status==='Уход на запасной'?resolveAirportInput(values.diversionAirport):'';
-   if(values.status==='Уход на запасной'&&(!airport(result.diversionAirport)||result.diversionAirport===intended)){
-    fields.diversionAirport.setCustomValidity(tr('Выбери запасной аэропорт из каталога.'));form.reportValidity();return;
-   }
-   if(f.continuation&&values.status!=='Уход на запасной'){
-    fields.status.setCustomValidity(tr('Сначала удали продолжение в карточке рейса, чтобы снять отметку об уходе на запасной.'));form.reportValidity();return;
-   }
+  const currentRecords=[root,...priorDiversions(root),...(root.continuation?[root.continuation]:[])];
+  if(!data.flights.includes(root)||currentRecords[index]!==stored||currentRecords[index+1]!==records[index+1]){
+   byId('dialog').close();notice(tr('Рейс изменился. Открой его снова.'));return;
   }
-  if(!setFlightStatus(result,values.status)){
+  const status=fields.status.value;
+  const code=status==='Уход на запасной'?resolveAirportInput(values.diversionAirport):'';
+  if(status==='Уход на запасной'&&(code===intended||!code||code!==alternate(f)&&!airport(code))){
+   fields.diversionAirport.setCustomValidity(tr('Выбери запасной аэропорт из каталога.'));form.reportValidity();return;
+  }
+  const result={...stored,atd:values.atd,ata:values.ata,
+   atdDate:values.atd?values.atdDate:stored.atdDate,ataDate:values.ata?values.ataDate:stored.ataDate};
+  if(code!==alternate(f)||status!==stored.status)result.diversionAirport=code;
+  const before=previous&&flightTimes(previous),after=next&&flightTimes(next);
+  if(!setFlightStatus(result,status)){
    fields.ata.setCustomValidity(tr('Прилет должен быть после вылета.'));form.reportValidity();return;
   }
-  const t=flightTimes(result);
-  const next=f.continuation?flightTimes(f.continuation):null;
-  const inbound=parent?flightTimes(priorDiversions(parent).at(-1)||parent).actualArrival:NaN;
-  if(t.actualArrival<t.actualDeparture||Number.isFinite(inbound)&&(t.actualDeparture<inbound||t.actualArrival<inbound)||
-   next&&(t.actualArrival>next.actualDeparture||t.actualArrival>next.actualArrival)){
+  const actual=flightTimes(result);
+  if(actual.actualArrival<actual.actualDeparture||before&&actual.actualDeparture<before.actualArrival||
+   after&&(actual.actualArrival>after.actualDeparture||actual.actualArrival>after.actualArrival)){
    fields.ata.setCustomValidity(tr('Проверь порядок времени участков рейса.'));form.reportValidity();return;
   }
-  result.actualMinutes=actualFlightMinutes(result)??legacyFlightMinutes(existing,result);
-  if(parent&&parent.continuation!==originalRecord)return;
-  const completionBefore=cloneEditing(parent?parent.continuation:existing);
-  if(parent)Object.assign(parent.continuation,{...patch,diversionAirport:result.diversionAirport,status:result.status,atd:result.atd,ata:result.ata,
-   atdDate:result.atdDate,ataDate:result.ataDate,actualMinutes:result.actualMinutes});
-  else Object.assign(existing,result);
-  rememberCompletion(parent||existing,completionBefore,parent?'continuation':'flight');
+  result.actualMinutes=actualFlightMinutes(result)??legacyFlightMinutes(stored,result);
+  const completionBefore=cloneEditing(stored);
+  Object.assign(stored,result);
+  if(!historical)rememberCompletion(root,completionBefore,index>0?'continuation':'flight');
   save();render();byId('dialog').close();
  };
 }

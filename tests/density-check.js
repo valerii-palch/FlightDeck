@@ -1,5 +1,5 @@
 // Native WebKit/Electron UI review. Synthetic account only; never attaches a real session.
-const densityViews=['diversion-journal','diversion-history','home','center','flight-weather','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
+const densityViews=['diversion-journal','diversion-history','home-full-route','completed-badges','home','center','flight-weather','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
 function prepareDensityReview(language='ru') {
  queueCloudSync=()=>{};clearTimeout(cloudTimer);cloudBusy=false;
  cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};journalOwner='density-review';
@@ -25,7 +25,8 @@ async function densityView(name) {
  data.flights=[densityFlight];cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};page='home';render();
  const form=()=>byId('editForm');
  const planner=()=>editFlight(null,false,{dep:'VVCR',arr:'UUEE',date:'2026-12-01',std:'07:00',sta:'18:00',tail:fleet[1].tail,status:'Выполнен'});
- if(name.startsWith('theme-')){daylightPreference=name.slice(6);updateDaylight();editSettings();}
+ if(name==='home-full-route'||name==='completed-badges'){await reviewCompletedRoute(name);}
+ else if(name.startsWith('theme-')){daylightPreference=name.slice(6);updateDaylight();editSettings();}
  else if(name.startsWith('home-')){const f={...densityFlight,status:name==='home-scheduled'?'Запланирован':name==='home-active'?'Вылетел':'Уход на запасной'};delete f.ata;if(name==='home-scheduled')delete f.atd;if(name==='home-diversion'){f.diversionAirport='USPP';f.continuation={date:f.date,std:'20:00',sta:'22:00',atd:'20:10',dep:'USPP',arr:f.arr,status:'Вылетел'};}data.flights=[f];page='home';render();}
  else if(['home','center','journal','fleet','airports','pilot'].includes(name)){page=name;render();}
  else if(name.startsWith('fleet-')){page='fleet';fleetSlide=name==='fleet-a350'?1:2;render();}
@@ -157,8 +158,50 @@ async function checkDiversions(view){
  actual(null,'20:05','21:00');check(transportedPassengers(data.flights)===180,'resave');
  if(view==='diversion-history'){byId('continuationPanel').scrollIntoView({block:'center'});return;}
  data.flights=[waiting];page='journal';render();
- const row=document.querySelector('.flight-board tbody tr'),cities=row.querySelectorAll('.board-city');
- check(document.querySelectorAll('.flight-board tbody tr').length===1&&cities.length===2,'single row');
- check(Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<2,'city alignment');
- check(row.querySelector('.board-original del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
+ const group=document.querySelector('.flight-board tbody.board-linked'),rows=[...group.rows];
+ check(rows.length===3&&rows[1].querySelectorAll('.board-route')[0].textContent===rows[1].querySelectorAll('.board-route')[1].textContent,'group includes same-airport leg');
+ for(const row of rows){
+  const cities=row.querySelectorAll('.board-city');
+  check(Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<2,'city alignment');
+  check(row.querySelector('.board-original del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
+ }
+ journalQuery='UHSS';check(boardRows().match(/<tr class=/g)?.length===3,'alternate search returns all legs');journalQuery='';
+}
+async function reviewCompletedRoute(view){
+ const check=(condition,message)=>{if(!condition)throw Error('Completed route: '+message);};
+ const root={...densityFlight,dep:'HEGN',arr:'UUEE',date:'2026-12-06',std:'16:00',atd:'16:04',sta:'23:48',
+  ata:'20:05',status:'Уход на запасной',diversionAirport:'USPP',pax:180,baggageKg:2400,stages:{fuel:'2026-12-06T15:00:00Z'},
+  continuation:{date:'2026-12-06',std:'20:50',sta:'03:15',atd:'20:50',ata:'03:45',status:'Выполнен',pax:0,type:'Перегоночный'}};
+ const ordinary={...densityFlight,baggageKg:1190,stages:{fuel:'2026-12-01T04:30:00Z'}};
+ const commit=(button,time)=>{
+  button.click();const form=byId('editForm');
+  form.elements.ata.value=time;form.elements.ata.dispatchEvent(new Event('input',{bubbles:true}));
+  form.requestSubmit();check(!byId('dialog').open,'saved actual time');
+ };
+ data.flights=[ordinary];page='center';selected=ordinary.id;render();
+ commit(document.querySelector('[data-action="edit"]'),'18:35');
+ check(ordinary.ata==='18:35'&&ordinary.atd==='07:46'&&ordinary.baggageKg===1190&&ordinary.status==='Выполнен','ordinary edit preserves status, departure and load');
+ data.flights=[root];page='center';selected=root.id;render();
+ check(arrivalDelay(root)===237&&legArrivalDelay(physicalLegs(root)[1])===30,'whole-flight and last-leg delay compare different plans');
+ check(byId('continuationPanel').textContent.includes('06.12.2026 20:50 → 07.12.2026 03:45'),'overnight DMY date/time');
+ check(document.querySelector('.flight-summary-badges').textContent.includes('237'),'overall delay on summary');
+ check(document.querySelector('.segment-history-row:last-child').textContent.includes('30'),'leg delay in history');
+ commit(document.querySelector('[data-action="edit-leg"][data-leg-index="0"]'),'20:07');
+ check(root.status==='Уход на запасной'&&root.ata==='20:07'&&root.continuation.ata==='03:45'&&root.baggageKg===2400,'history edit changes only selected leg');
+ commit(document.querySelector('[data-action="edit-leg"][data-leg-index="1"]'),'03:46');
+ check(root.ata==='20:07'&&root.continuation.ataDate==='2026-12-07'&&root.continuation.ata==='03:46','continued edit retains root and next day');
+ const reloaded=JSON.parse(JSON.stringify(root));
+ check(data.flights.length===1&&flown(reloaded)&&transportedPassengers([reloaded])===180&&flightStats([reloaded]).minutes===659,'reopened one record, final status and counts');
+ reloaded.continuation.ata='03:45';data.flights=[reloaded];
+ page=view==='home-full-route'?'home':'center';render();
+ check(document.querySelector('.route-chain').textContent.includes('HEGN')&&document.querySelector('.route-chain [aria-current]').textContent.includes('UUEE'),'full route and highlighted last leg');
+ const pill=document.querySelector('.flight-summary-badges');
+ check(getComputedStyle(pill).overflow==='hidden'&&pill.children.length===2,'joined pill clips both fills');
+ if(view==='home-full-route')return;
+ const initialTheme=daylightPreference;
+ for(const theme of ['morning','day','evening','night']){
+  daylightPreference=theme;updateDaylight();
+  check([...pill.children].every(e=>getComputedStyle(e).borderRadius==='0px'&&e.getBoundingClientRect().right<=pill.getBoundingClientRect().right),'status fill fits '+theme);
+ }
+ daylightPreference=initialTheme;updateDaylight();
 }
