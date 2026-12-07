@@ -195,10 +195,11 @@ function flightSummaryFacts(f,details=false) {
 function flightSummaryTitle(f,upcoming=preflightStatuses.includes(f.status)) {
  return tr(f.status==='Отменен'?'Рейс':flown(f)?'Недавний рейс':upcoming?'Ближайший рейс':'Текущий рейс');
 }
-function flightSummaryHeading(f,title) {
+function flightSummaryHeading(f,title,link=false) {
+ const number=flightNumber(f);
  return `<header class="flight-summary-heading">
   <div class="dashboard-card-heading"><h2>${title}</h2><time class="muted" datetime="${esc(f.date)}">${displayDate(f.date)||'—'}</time></div>
-  <div class="flight-summary-identity"><p class="flight-summary-number">${flightNumber(f)}</p><div class="flight-summary-badges">${statusBadge(f)}${delayBadge(f)}</div></div>
+  <div class="flight-summary-identity"><p class="flight-summary-number">${link?`<button type="button" class="dashboard-link flight-open" data-flight="${esc(f.id)}" aria-label="${tr('Открыть данные рейса')} · ${number}">${number}</button>`:number}</p><div class="flight-summary-badges">${statusBadge(f)}${delayBadge(f)}</div></div>
  </header>`;
 }
 function home() {
@@ -210,19 +211,21 @@ function home() {
  for(const f of rows)if(flown(f))countsByTail.set(f.tail,(countsByTail.get(f.tail)||0)+1);
  const {flight:latest,upcoming}=dashboardFlight(rows);
  const name=preferences().profileName.trim().split(/\s+/)[0];
+ const next=latest?nextFlightButton(latest):'';
+ const widget=(icon,label,destination=icon)=>`<header class="widget-heading"><h2><button type="button" class="dashboard-link" data-page="${destination}"><span class="nav-glyph" aria-hidden="true">${navIcon(icon)}</span>${tr(label)}</button></h2></header>`;
  return `<header class="dashboard-heading section-heading"><div><h1>${tr('Главная')}</h1>`+(name?`<p class="muted">${tr('Привет,')} ${esc(name)}!</p>`:'')+'</div></header>'+
  '<div class="dashboard-grid"><section class="panel dashboard-card dashboard-latest flight-summary">'+
- (latest?flightSummaryHeading(latest,flightSummaryTitle(latest,upcoming))+flightRouteSummary(latest)+flightSummaryFacts(latest)+
-  `<footer class="dashboard-flight-actions"><button class="flight-open" data-flight="${esc(latest.id)}">${tr('Открыть данные рейса')}</button>${nextFlightButton(latest)}</footer>`:
+ (latest?flightSummaryHeading(latest,flightSummaryTitle(latest,upcoming),true)+flightRouteSummary(latest)+flightSummaryFacts(latest)+
+  (next?`<footer class="dashboard-flight-actions">${next}</footer>`:''):
   `<header class="dashboard-card-heading"><h2>${tr('Недавний рейс')}</h2></header><p class="muted">${tr('Нет запланированных или выполненных рейсов')}</p>`)+
  '</section>'+
- `<div class="dashboard-secondary"><section class="panel dashboard-card dashboard-activity" data-tone="journal"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('journal')}</span>${tr("Активность")}</h2><button data-page="journal">${tr("Журнал полетов")}</button></header><p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
+ `<div class="dashboard-secondary"><section class="panel dashboard-card dashboard-activity" data-tone="journal">${widget('journal','Активность')}<p class="muted">${tr("Последние 30 дней")}</p>`+dashboardActivity(recent)+
  '<p>'+stats.count+` ${tr("выполнено ·")} `+duration(stats.minutes)+'</p></section>'+
- `<section class="panel dashboard-card dashboard-fleet" data-tone="fleet"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('fleet')}</span>${tr("Флот")}</h2><button data-page="fleet">${tr("Открыть флот")}</button></header>`+fleet.map(a=>{
+ `<section class="panel dashboard-card dashboard-fleet" data-tone="fleet">${widget('fleet','Флот')}`+fleet.map(a=>{
   const count=countsByTail.get(a.tail)||0;
   return '<div class="dashboard-aircraft"><div><span>'+aircraftModel(a)+'</span><small>'+a.tail+'</small></div><strong>'+count+'</strong></div>';
- }).join('')+'</section>'+
- `<section class="panel dashboard-card dashboard-airports" data-tone="airports"><header class="widget-heading"><h2><span class="nav-glyph">${navIcon('airports')}</span>${tr("Аэропорты")}</h2><button data-page="airports">${tr("Каталог аэропортов")}</button></header><p class="dashboard-number">`+data.airports.filter(a=>a.scenery).length+' <small>/ '+data.airports.length+'</small></p>'+
+ }).join('')+(fleet.length?'':`<p class="muted">${tr('Нет самолётов')}</p>`)+'</section>'+
+ `<section class="panel dashboard-card dashboard-airports" data-tone="airports">${widget('airports','Аэропорты')}<p class="dashboard-number">`+data.airports.filter(a=>a.scenery).length+' <small>/ '+data.airports.length+'</small></p>'+
  `<p class="muted">${tr("Установлено сценариев")}</p></section></div></div>`;
 }
 let fleetSlide = 0;
@@ -314,7 +317,7 @@ function flightRouteSummary(f) {
   </div></div>`;
  const weather=endpoints.map(({code,label,planned,estimated})=>
   `<section class="route-weather-area" aria-label="${tr(label)} · ${esc(code||'—')}">
-   <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b></h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Сводки')}</button>`:''}</div>
+   <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b></h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Подробнее')}</button>`:''}</div>
    ${weatherPanel(code,{route:true,placeholder:true,at:historical?null:estimated?times.estimatedArrival:planned,historical})}</section>`).join('');
  return '<div class="flight-route-summary">'+endpoint(endpoints[0])+rail+endpoint(endpoints[1])+'</div>'+
   (stop?'<p class="route-stop-label">'+tr('Уход на запасной')+' · '+esc(alternate(f))+(leg.dep===alternate(f)?' → '+esc(f.arr):'')+'</p>':'')+

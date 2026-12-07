@@ -285,15 +285,19 @@ function routeProgressLabel(f,progress) {
  if(progress===0) return tr("До вылета");
  return tr("В пути · расчетный прогресс");
 }
+function flightCenterHeading(f){
+ const actions=f?`<div class="controls flight-summary-edit">${!isDiversion(f)?`<button type="button" data-action="divert">${tr('Уход на запасной')}</button>`:''}<button type="button" class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`:'';
+ return `<header class="top section-heading flight-center-heading"><h1>${tr('Полетный центр')}</h1>${actions}</header>`+completionUndoBanner();
+}
 function center() {
  if(!explicitAircraft){
   const current=workingFlight(summaryFlights());
   if(current){tail=current.tail;selected=current.id;}
-  else return '<div class="panel empty"><h2>'+tr('Нет актуального рейса')+'</h2><p class="muted">'+tr('Выбери борт в боковом меню или добавь рейс.')+'</p></div>';
+  else return flightCenterHeading()+'<div class="panel empty"><h2>'+tr('Нет актуального рейса')+'</h2><p class="muted">'+tr('Выбери борт в боковом меню или добавь рейс.')+'</p></div>';
  }
  const f = flight();
  const list = newest(summaryFlights().filter(f=>f.tail===tail));
- if (!f) return '<div class="panel empty"><h2>'+esc(aircraft().type)+`</h2><p class="muted">${tr("Для этого борта пока нет рейсов.")}</p></div>`;
+ if (!f) return flightCenterHeading()+'<div class="panel empty"><h2>'+esc(aircraft().type)+`</h2><p class="muted">${tr("Для этого борта пока нет рейсов.")}</p></div>`;
  const times = f.stages || {};
  const nextStage=pendingStage(f);
  const stageRows = stages.map(([key,label,offset]) => {
@@ -302,9 +306,8 @@ function center() {
   return '<tr'+(nextStage?.[0]===key?' class="stage-next-row"':'')+'><td>'+tr(label)+'</td><td class="clock">'+(Number.isFinite(planned)?formatTime(planned,f.date):'—')+'</td><td class="clock '+(late?'late':'')+'">'+
   (Number.isFinite(actual)?formatTime(actual,f.date):'—')+'</td><td><button data-stage="'+key+'">'+(times[key]?tr("Изменить"):tr("Отметить"))+'</button></td></tr>';
  }).join('');
- return '<div class="panel flight-hero flight-summary">'+flightSummaryHeading(f,flightSummaryTitle(f))+
+ return flightCenterHeading(f)+'<div class="panel flight-hero flight-summary">'+flightSummaryHeading(f,flightSummaryTitle(f))+
  flightRouteSummary(f)+flightSummaryFacts(f,true)+
- `<div class="controls flight-summary-edit">${!isDiversion(f)?`<button data-action="divert">${tr('Уход на запасной')}</button>`:''}<button class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`+
  '<div class="flight-details">'+routeSide(f,'dep',tr('Стоянка вылета'))+routeSide(f,'arr',tr('Стоянка прилета'))+'</div>' +
  (f.note?'<p class="facts muted">'+esc(f.note)+'</p>':'')+
  `<div class="flight-status-bar facts"><label>${tr("Статус рейса")}<span class="flight-select status-select `+(statusColors[f.status]||'scheduled')+'"><select id="status">'+statuses.map(s=>option(s,tr(s),f.status)).join('')+'</select></span></label><button type="button" data-action="apply-flight-status" id="applyFlightStatus" disabled>'+tr('Применить статус')+'</button><small class="muted" id="statusChangeHint">'+tr('Выбор в списке не меняет рейс. Нажми «Применить статус».')+'</small>'+nextFlightButton(f)+completionUndoButton(f)+'</div></div>'+flightWeatherPanels(f,[displayRouteLeg(f).dep,displayRouteLeg(f).arr])+weightSummary(aircraftFor(f.tail),f)+continuationPanel(f)+
@@ -588,8 +591,8 @@ function render() {
 
  renderSidebar();
  main.dataset.page = page;
- main.innerHTML=(['home','airport'].includes(page)?'':'<header class="top section-heading"><h1>'+(page==='aircraft'?detailTail:tr(pages.find(p=>p[0]===page)[1]))+'</h1></header>')+
- completionUndoBanner()+({home,center,fleet:fleetPage,aircraft:aircraftPage,airports:airportsPage,airport:airportPage,journal,pilot}[page])();
+ main.innerHTML=(['home','airport','center'].includes(page)?'':'<header class="top section-heading"><h1>'+(page==='aircraft'?detailTail:tr(pages.find(p=>p[0]===page)[1]))+'</h1></header>')+
+ (page==='center'?'':completionUndoBanner())+({home,center,fleet:fleetPage,aircraft:aircraftPage,airports:airportsPage,airport:airportPage,journal,pilot}[page])();
  if(pageChanged){
   main.classList.remove('page-enter');
   workspace.scrollTop=0;
@@ -618,7 +621,7 @@ function openDialog(html, layout = '', anchor = null) {
  d.innerHTML=html;
  d.dataset.layout=layout;
  mountWeatherPanels();
- const title={flight:'flightEditorTitle',settings:'settingsTitle','flight-weather':'flightWeatherTitle',update:'updateTitle','photo-crop':'photoCropTitle'}[layout];
+ const title={flight:'flightEditorTitle',settings:'settingsTitle','flight-weather':'flightWeatherTitle',update:'updateTitle','photo-crop':'photoCropTitle',draft:'flightDraftTitle'}[layout];
  if(title)d.setAttribute('aria-labelledby',title);
  else d.removeAttribute('aria-labelledby');
  if(!d.open) d.showModal();
@@ -1050,20 +1053,34 @@ document.addEventListener('change',e=>{
  }
  if(t.id==='profilePhotoInput'){const file=t.files[0];t.value='';setProfilePhoto(file);}
 });
+const daylightSchedule=[
+ ['morning','Утро',5],['day','День',11],['evening','Вечер',17],['night','Ночь',21]
+];
+let daylightPreference='auto';
+try{
+ const saved=localStorage.getItem('flightdeck.theme');
+ if(daylightSchedule.some(([theme])=>theme===saved))daylightPreference=saved;
+}catch{}
+function setDaylightPreference(theme){
+ if(theme!=='auto'&&!daylightSchedule.some(([key])=>key===theme))return;
+ daylightPreference=theme;
+ try{localStorage.setItem('flightdeck.theme',theme);}catch{}
+ updateDaylight();
+}
 function updateDaylight(now=new Date()){
- const hour=now.getHours();
- const daylight=hour<5||hour>=21?'night':hour<11?'morning':hour<17?'day':'evening';
+ const automatic=daylightSchedule.findLast(([, ,hour])=>now.getHours()>=hour)??daylightSchedule.at(-1);
+ const daylight=daylightPreference==='auto'?automatic[0]:daylightPreference;
  if(document.body.dataset.daylight!==daylight)document.body.dataset.daylight=daylight;
 }
 updateDaylight();
 document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)updateDaylight();
+ if(!document.hidden){updateDaylight();discardExpiredPlannerDraft();}
 });
 if(!flight()) pickTail(tail);
 render();
 refreshAviationWeather();
-resumeGoogleSignIn().then(restoreCloudSession);
-window.addEventListener('focus',()=>{updateDaylight();queueCloudSync(0);});
+resumeGoogleSignIn().then(restoreCloudSession).then(()=>discardExpiredPlannerDraft());
+window.addEventListener('focus',()=>{updateDaylight();discardExpiredPlannerDraft();queueCloudSync(0);});
 const splash = byId('splash');
 document.addEventListener('pointerdown',()=>document.body.dataset.inputMode='pointer',true);
 document.addEventListener('keydown',event=>{if(['Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))document.body.dataset.inputMode='keyboard';},true);
@@ -1089,6 +1106,7 @@ window.addEventListener('offline',updateCloudIndicator);
 setInterval(()=>{
  const now=new Date();
  updateDaylight(now);
+ discardExpiredPlannerDraft(now.getTime());
  const clock=byId('utcClock');
  if(clock) clock.textContent=utcLabel(now);
  const track=byId('flightTrack');

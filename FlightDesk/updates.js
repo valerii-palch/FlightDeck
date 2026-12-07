@@ -19,6 +19,21 @@ const updateRequest=action=>{
  else if(window.flightDeckUpdates)window.flightDeckUpdates.request(action).catch(()=>window.flightDeckUpdateStatus('failed'));
  else window.flightDeckUpdateStatus('development');
 };
+function releaseNotesLanguage(label){
+ const heading=label.trim().replace(/[*_:]+/g,'').trim().toLowerCase();
+ if(/^(?:🇷🇺\s*)?(ru|русский|на русском|russian|ru\s*[·—-]\s*русский)$/.test(heading))return 'ru';
+ if(/^(?:🇬🇧\s*|🇺🇸\s*)?(en|english|in english|английский|en\s*[·—-]\s*english)$/.test(heading))return 'en';
+}
+function localizedReleaseBlocks(blocks,language){
+ const languages={ru:[],en:[]},intro=[];
+ let section=intro;
+ for(const block of blocks){
+  if(block.language)section=languages[block.language];
+  else section.push(block);
+ }
+ const legacyLanguage=intro.some(block=>/[\p{Script=Cyrillic}]/u.test(block.text))?'ru':'en';
+ return [...(legacyLanguage===language?intro:[]),...languages[language]];
+}
 function renderReleaseNotes(container,notes){
  container.replaceChildren();
  const add=(parent,tag,value)=>{
@@ -27,32 +42,35 @@ function renderReleaseNotes(container,notes){
   parent.append(element);
   return element;
  };
+ let blocks;
  if(/^\s*<(?:ul|ol|li|p|div|h[1-6])\b/i.test(notes)){
   const template=document.createElement('template');
   template.innerHTML=notes;
   template.content.querySelectorAll('script,style,template').forEach(node=>node.remove());
-  for(const block of template.content.childNodes){
+  const collect=parent=>Array.from(parent.childNodes).flatMap(block=>{
+   const text=block.textContent?.trim()||'';
+   if(block.nodeName==='DIV'&&block.children.length)return collect(block);
    if(block.nodeName==='UL'||block.nodeName==='OL'){
-    const list=document.createElement(block.nodeName.toLowerCase());
-    for(const item of block.children){
-     if(item.nodeName==='LI'&&item.textContent.trim())add(list,'li',item.textContent.trim());
-    }
-    if(list.childElementCount)container.append(list);
-   } else if(block.textContent?.trim()){
-    add(container,'p',block.textContent.trim());
+    const items=Array.from(block.children).filter(item=>item.nodeName==='LI').map(item=>item.textContent.trim()).filter(Boolean);
+    return items.length?[{text,items,tag:block.nodeName.toLowerCase()}]:[];
    }
-  }
+   return text?[{text,language:releaseNotesLanguage(text)}]:[];
+  });
+  blocks=collect(template.content);
  } else {
-  let list;
-  for(const line of notes.split(/\r?\n/)){
-   const item=line.match(/^\s*[-*+]\s+(.+)/);
-   if(item){
-    if(!list){list=document.createElement('ul');container.append(list);}
-    add(list,'li',item[1].trim());
-   } else if(line.trim()){
-    list=null;
-    add(container,'p',line.trim().replace(/^#{1,6}\s+/, ''));
-   }
+  blocks=notes.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+   const item=line.match(/^[-*+]\s+(.+)/),text=line.replace(/^#{1,6}\s+/,'');
+   return item?{text:item[1],items:[item[1]],tag:'ul'}:{text,language:releaseNotesLanguage(text)};
+  });
+ }
+ let list;
+ for(const block of localizedReleaseBlocks(blocks,appLanguage())){
+  if(block.items){
+   if(list?.localName!==block.tag){list=document.createElement(block.tag);container.append(list);}
+   for(const item of block.items)add(list,'li',item);
+  }else{
+   list=null;
+   add(container,'p',block.text);
   }
  }
  if(!container.childElementCount)add(container,'p',tr('Описание выпуска недоступно.'));

@@ -77,6 +77,13 @@ function densityGeometry(name){
  if(name.startsWith('home')||name==='empty-home'){
   const w=byId('main').parentElement;if(innerWidth>=800&&innerHeight>=600&&w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
   for(const e of document.querySelectorAll('.dashboard-card'))if(e.scrollHeight>e.clientHeight+1)failures.push('card overflow '+e.className);
+  if(innerWidth>=800){
+   const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
+   const latest=bounds('.dashboard-latest'),activity=bounds('.dashboard-activity'),fleetCard=bounds('.dashboard-fleet'),airports=bounds('.dashboard-airports');
+   const gap=activity.left-latest.right;
+   if([latest.top-activity.top,latest.bottom-airports.bottom,fleetCard.top-activity.bottom-gap,airports.top-fleetCard.bottom-gap].some(delta=>Math.abs(delta)>1))failures.push('dashboard edges and gaps misaligned');
+  }
+  if(name==='empty-home'&&document.querySelector('.flight-summary-number button'))failures.push('empty flight has a link');
  }
  if(name.startsWith('loading')){const e=formBody();if(innerHeight>=620&&e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
  const main=byId('main');if(main&&main.scrollWidth>main.clientWidth+1)failures.push('main horizontal overflow '+main.scrollWidth+'/'+main.clientWidth);
