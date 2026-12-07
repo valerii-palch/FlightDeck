@@ -1,5 +1,25 @@
 # История выпусков
 
+## v0.7.1
+
+- После посадки на запасном можно запланировать следующий участок рейса.
+- Самолёт может повторно уйти на тот же или другой запасной.
+- Перегоночный участок можно выполнить без пассажиров.
+- В журнале один рейс занимает одну строку. В подробностях видны все его участки.
+- Пассажиры учитываются один раз после завершения всего рейса.
+- Примечания к рейсам убраны из интерфейса.
+- На Mac ⌘W сворачивает окно, а удержание ⌘Q в течение секунды завершает приложение.
+
+### English
+
+- After landing at an alternate, you can plan the next leg.
+- A flight can divert again to the same or a different airport.
+- A ferry leg can fly without passengers.
+- Each flight has one logbook row. Flight details show every leg.
+- Passengers count once when the entire flight is complete.
+- Flight notes have been removed from the interface.
+- On Mac, ⌘W minimizes the window. Hold ⌘Q for one second to quit.
+
 ## v0.7.0
 
 ### Что изменилось с 0.6.0

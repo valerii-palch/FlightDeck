@@ -29,6 +29,11 @@ jobs:
           bash FlightDesk/build-mac.sh
       - name: Exercise the native WebKit application
         run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --self-test
+      - name: Check macOS shortcuts in a focused planner field
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        run: |
+          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --shortcut-test
+          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --shortcut-test --fullscreen
       - name: Review WebKit screens and fixed window
         if: ${{ always() && steps.build.outcome == 'success' }}
         run: FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --ui-density-test

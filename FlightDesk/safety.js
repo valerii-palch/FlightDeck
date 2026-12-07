@@ -195,7 +195,7 @@ function cloudDiffValue(value,path=''){
 }
 const cloudFieldLabels={takeoffFuelKg:'Топливо при взлёте, кг',landingFuelKg:'Топливо при посадке, кг',status:'Статус',date:'Дата',std:'Вылет по плану UTC',sta:'Прилет по плану UTC',staDate:'Дата прилета UTC',
  atd:'Вылет фактически UTC',ata:'Посадка фактически UTC',atdDate:'Дата фактического вылета UTC',ataDate:'Дата фактического прилета UTC',actualMinutes:'Фактическое время полета, мин',
- dep:'Вылет',arr:'Прилет',tail:'Борт',number:'Номер рейса',note:'Примечание',pax:'Пассажиры',baggageKg:'Загрузка багажа, кг',cargoKg:'Коммерческий груз, кг',
+ dep:'Вылет',arr:'Прилет',tail:'Борт',number:'Номер рейса',pax:'Пассажиры',baggageKg:'Загрузка багажа, кг',cargoKg:'Коммерческий груз, кг',
  hubLevel:'Статус хаба',name:'Название аэропорта',nameRu:'Название на русском',nameEn:'Название на английском',cityRu:'Город на русском',cityEn:'Город на английском',timezone:'Часовой пояс IANA',
  stages:'Время этапов',continuation:'Продолжение',fuel:'Заправка',bags:'Загрузка багажа',board:'Посадка',close:'Посадка завершена'};
 function cloudDifferenceHTML(source,target){
@@ -207,7 +207,7 @@ function cloudDifferenceHTML(source,target){
    const rows=changes[operation];
    return '<details'+(rows.length&&rows.length<=12?' open':'')+'><summary>'+tr(['Будет добавлено','Будет удалено','Будет изменено'][index])+': '+rows.length+'</summary><ul>'+rows.map(row=>{
     const record=operation==='changed'?row.after:row;
-    return '<li><strong>'+esc(label(record,kind))+'</strong>'+(operation==='changed'?'<dl>'+cloudDifferenceFields(row.before,row.after).map(change=>
+    return '<li><strong>'+esc(label(record,kind))+'</strong>'+(operation==='changed'?'<dl>'+cloudDifferenceFields(row.before,row.after).filter(change=>kind!=='flights'||!change.path.split('.').includes('note')).map(change=>
      '<dt>'+esc(change.path.split('.').map(key=>tr(cloudFieldLabels[key]||key)).join(' · '))+'</dt><dd><del>'+esc(cloudDiffValue(change.before,change.path))+'</del> → <strong>'+esc(cloudDiffValue(change.after,change.path))+'</strong></dd>').join('')+'</dl>':'')+'</li>';
    }).join('')+'</ul></details>';
   }).join('')+'</section>';
@@ -244,7 +244,7 @@ function reviewCloudReplacement(choice,conflict){
 
 function applySelectedFlightStatus(){
  const f=flight(),status=byId('status')?.value;
- if(!f||!status||status===f.status)return;
- if(status==='Уход на запасной'||isDiversion(f))editFlight(f,status==='Уход на запасной');
+ if(!f||!status||status===displayRouteLeg(f).status)return;
+ if(status==='Уход на запасной'||isDiversion(displayRouteLeg(f)))editFlight(f,status==='Уход на запасной');
  else changeFlightStatus(f,status);
 }

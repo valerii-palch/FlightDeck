@@ -3,7 +3,7 @@ const context=vm.createContext({minute:60000,clockOn:(d,t)=>d&&t?Date.parse(d+'T
 const views=fs.readFileSync('FlightDesk/views.js','utf8');
 vm.runInContext(views.split('const statusBadge')[0]+views.match(/^const flown = .*$/m)[0]+fs.readFileSync('FlightDesk/journal.js','utf8').split('function migrateDiversion')[0]+`
 const fleet=[{tail:'RA-73709',short:'A321',seats:[167,0,16],type:'A321'},{tail:'RA-73155',short:'A350',seats:[264,24,28],type:'A350'},{tail:'RA-73132',short:'B777',seats:[324,48,30],type:'B777'}];
-`+fs.readFileSync('FlightDesk/planning.js','utf8')+`globalThis.api={flightAirborneMinutes,transportedPassengers,recordedPassengerCount,fleet,fleetCabinDiagram};`,context);
+`+fs.readFileSync('FlightDesk/planning.js','utf8')+`globalThis.api={appendContinuation,physicalLegs,awaitingContinuation,flown,flightTimes,destinationArrival,flightAirborneMinutes,transportedPassengers,recordedPassengerCount,fleet,fleetCabinDiagram};`,context);
 const {flightAirborneMinutes:airborne,transportedPassengers:passengers,recordedPassengerCount:count,fleet,fleetCabinDiagram:diagram}=context.api;
 const flight=(extra={})=>({id:'root',date:'2026-12-31',std:'23:00',sta:'01:00',staDate:'2027-01-01',status:'Запланирован',pax:298,...extra});
 const now=Date.parse('2027-01-01T04:00Z');
@@ -72,4 +72,30 @@ test('fleet SVGs retain class counts and every rotated seat has separate bounds 
    assert.equal(overlap,false,aircraft.short+' overlapping seats '+i+'/'+j);
   }
  }
+});
+
+test('repeat diversions, same-airport landing and empty final leg count a single completed flight',()=>{
+ const {appendContinuation,physicalLegs,awaitingContinuation,flown,flightTimes,destinationArrival}=context.api;
+ const root={id:'synthetic',type:'Регулярный',pax:182,actualPax:180,dep:'AAAA',arr:'DDDD',date:'2026-12-07',
+  status:'Уход на запасной',diversionAirport:'BBBB',std:'16:00',sta:'18:00',atd:'16:00',ata:'18:37'};
+ const add=(dep,sta,type)=>appendContinuation(root,{dep,arr:'DDDD',type,pax:180,date:root.date,std:'18:00',sta});
+ const land=(dep,arr,atd,ata)=>Object.assign(root.continuation,{dep,diversionAirport:arr,status:'Уход на запасной',atd,ata});
+ assert.ok(awaitingContinuation(root));assert.equal(passengers([root]),0);
+ assert.ok(add('BBBB','18:00','Перегоночный'));assert.equal(root.continuation.pax,0);
+ assert.equal(add('BBBB','18:00','Перегоночный'),false);
+ Object.assign(root.continuation,{status:'Вылетел',atd:'18:50',originalId:'legacy'});
+ assert.ok(!Number.isFinite(flightTimes(root.continuation).estimatedArrival));
+ land('BBBB','BBBB','18:50','19:10');
+ assert.ok(awaitingContinuation(root));assert.ok(!flown(root));assert.ok(!Number.isFinite(destinationArrival(root)));
+ assert.ok(add('BBBB','20:00','Перегоночный'));land('BBBB','CCCC','19:20','20:01');
+ assert.ok(add('CCCC','21:00','Перегоночный'));Object.assign(root.continuation,{status:'Вылетел',atd:'20:15'});
+ assert.equal(passengers([root]),0);
+ Object.assign(root.continuation,{status:'Выполнен',ata:'21:01'});
+ const reopened=JSON.parse(JSON.stringify(root));
+ assert.deepEqual(Array.from(physicalLegs(reopened),l=>l.dep+'-'+l.arr),['AAAA-BBBB','BBBB-BBBB','BBBB-CCCC','CCCC-DDDD']);
+ assert.equal(airborne(reopened),157+20+41+46);
+ const rows=[reopened,{id:'legacy',pax:180,status:'Выполнен'}];
+ assert.equal(passengers(rows),180);assert.equal(passengers(rows),180);
+ reopened.continuation.status='Вылетел';assert.equal(passengers(rows),0);
+ reopened.continuation.status='Выполнен';reopened.actualPax=0;assert.equal(passengers(rows),0);
 });

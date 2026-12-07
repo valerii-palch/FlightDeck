@@ -3,6 +3,14 @@ import WebKit
 import Security
 import UniformTypeIdentifiers
 
+// Handle app shortcuts before the web view or the main menu consumes a key equivalent.
+final class FlightDeckApplication: NSApplication {
+    var shortcut: ((NSEvent) -> Bool)?
+    override func sendEvent(_ event: NSEvent) {
+        if shortcut?(event) != true { super.sendEvent(event) }
+    }
+}
+
 final class WindowDragHandle: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 1 { window?.performDrag(with: event) }
@@ -47,6 +55,9 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let toolbarHeight: CGFloat = 56
     private var window: NSWindow!
     private var windowIsClosing = false
+    private var quitTimer: Timer?
+    private var quitKey: UInt16?
+    private var minimizeAfterFullScreen = false
     private let preferredContentSize = NSSize(width: 1500, height: 900)
     private var windowedContentSize = NSSize.zero
     private var unconstrainedContentMaxSize = NSSize.zero
@@ -59,7 +70,9 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private var googleOAuth: GoogleOAuth?
     private let appUpdater = AppUpdater()
     private let densityTesting = CommandLine.arguments.contains("--ui-density-test")
-    private let testing = CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test")
+    private let shortcutTest = CommandLine.arguments.contains("--shortcut-test")
+    private var expectedShortcutQuit = false
+    private let testing = CommandLine.arguments.contains("--shortcut-test") || CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test")
     private var stateURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("FlightDesk/state.json")
@@ -73,7 +86,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         let applicationItem = NSMenuItem()
         let applicationMenu = NSMenu(title: "FlightDeck")
         let quit = NSMenuItem(title: language == "ru" ? "Завершить FlightDeck" : "Quit FlightDeck",
-                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         quit.keyEquivalentModifierMask = [.command]
         quit.target = NSApp
         applicationMenu.addItem(quit)
@@ -94,6 +107,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureApplicationMenu()
+        (NSApp as? FlightDeckApplication)?.shortcut = { [weak self] in self?.handleShortcut($0) ?? false }
         let configuration = WKWebViewConfiguration()
         if testing { configuration.websiteDataStore = .nonPersistent() }
         let controller = configuration.userContentController
@@ -188,6 +202,45 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 fputs("FlightDeck UI verification exceeded \(Int(timeout)) seconds\n", stderr)
                 exit(2)
             }
+        }
+    }
+
+    private func cancelHeldQuit() {
+        quitTimer?.invalidate()
+        quitTimer = nil
+        quitKey = nil
+    }
+
+    func applicationWillResignActive(_ notification: Notification) { cancelHeldQuit() }
+
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        guard [.keyDown, .keyUp, .flagsChanged].contains(event.type) else { return false }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        if event.type == .keyUp, event.keyCode == quitKey { cancelHeldQuit(); return true }
+        if modifiers != [.command] { cancelHeldQuit(); return false }
+        guard event.type == .keyDown else { return false }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "q", "й":
+            if !event.isARepeat && quitKey == nil {
+                quitKey = event.keyCode
+                let timer = Timer(timeInterval: 1, repeats: false) { [weak self] _ in
+                    guard let self, self.quitKey != nil else { return }
+                    NSApp.terminate(nil)
+                }
+                quitTimer = timer
+                RunLoop.main.add(timer, forMode: .common)
+            }
+            return true
+        case "w", "ц":
+            guard !event.isARepeat, let window, !windowIsClosing else { return true }
+            if window.styleMask.contains(.fullScreen) || changingFullScreen {
+                if !minimizeAfterFullScreen {
+                    minimizeAfterFullScreen = true
+                    if !changingFullScreen { window.toggleFullScreen(nil) }
+                }
+            } else { window.miniaturize(nil) }
+            return true
+        default: return false
         }
     }
 
@@ -409,12 +462,23 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         changingFullScreen = false
         lockWindowedSize()
         alignNativeToolbar()
+        if minimizeAfterFullScreen {
+            minimizeAfterFullScreen = false
+            window.miniaturize(nil)
+        }
         if nativeControlsTest { finishNativeControlsTest() }
         if densityTesting { finishDensityReview() }
     }
 
+    func windowWillExitFullScreen(_ notification: Notification) { changingFullScreen = true }
+
     func windowDidEnterFullScreen(_ notification: Notification) {
+        changingFullScreen = false
         alignNativeToolbar()
+        if minimizeAfterFullScreen {
+            DispatchQueue.main.async { self.window.toggleFullScreen(nil) }
+            return
+        }
         if densityTesting {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 self.verifyToolbarAxis {
@@ -448,8 +512,61 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         alignNativeToolbar()
         guard testing else { return }
         window.orderFrontRegardless()
-        if densityTesting { reviewDensity() } else { verifyStartup() }
+        if shortcutTest { Task { await verifyShortcuts() } }
+        else if densityTesting { reviewDensity() } else { verifyStartup() }
     }
+    @MainActor private func verifyShortcuts() async {
+        let fullscreen = CommandLine.arguments.contains("--fullscreen")
+        func pause(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
+        func send(_ type: NSEvent.EventType, _ key: String, _ code: UInt16,
+                  _ modifiers: NSEvent.ModifierFlags = [.command], repeated: Bool = false) {
+            guard let event = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: modifiers,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: repeated, keyCode: code) else { exit(1) }
+            NSApp.sendEvent(event)
+        }
+        func until(_ condition: () -> Bool) async {
+            for _ in 0..<100 { if condition() { return }; await pause(75) }
+            fputs("Window transition timed out in shortcut test\n", stderr); exit(1)
+        }
+        do {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            _ = try await webView.evaluateJavaScript("""
+            queueCloudSync=()=>{}; cloudSession={user:{id:'shortcut-test'},expiresAt:Date.now()+3600000};
+            journalOwner='shortcut-test'; data={airports:[],flights:[]};editFlight();
+            byId('editForm').elements.number.focus();byId('editForm').elements.number.value='731';
+            byId('editForm').elements.number.dispatchEvent(new Event('input',{bubbles:true}));true
+            """)
+            if fullscreen { window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900) }
+            send(.keyDown, "w", 13)
+            await until { self.window.isMiniaturized }
+            window.deminiaturize(nil)
+            window.makeKeyAndOrderFront(nil)
+            await until { !self.window.isMiniaturized }
+            let retained = try await webView.evaluateJavaScript("page==='planner' && byId('editForm').elements.number.value==='731'")
+            guard retained as? Bool == true else { exit(1) }
+            if fullscreen { window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900) }
+            _ = try await webView.evaluateJavaScript("byId('editForm').elements.number.focus();true")
+            send(.keyDown,"q",12); await pause(150); send(.keyUp,"q",12); await pause(1050)
+            send(.keyDown,"q",12); await pause(160); send(.flagsChanged,"",55,[]); await pause(1050)
+            send(.keyDown,"q",12,repeated:true); await pause(1050)
+            send(.keyDown,"q",12); await pause(450); send(.keyDown,"q",12,repeated:true)
+            await pause(350)
+            expectedShortcutQuit = true
+            await pause(1300)
+            fputs("Held Command-Q failed to terminate\n",stderr); exit(1)
+        } catch { fputs("Shortcut test: \(error)\n",stderr); exit(1) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if shortcutTest {
+            guard expectedShortcutQuit else { fputs("Premature shortcut termination\n",stderr); exit(1) }
+            print("PASS: Command-W retained the open form and held Command-Q terminated after release/repeat checks")
+        }
+    }
+
     private var densityNativeFrame = NSRect.zero
     private var densityFailed = false
     private func densityLog(_ text: String) {
@@ -463,7 +580,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
     private func reviewDensity(_ sizeIndex: Int = 0, _ viewIndex: Int = 0) {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let fullViews = ["home","center","flight-weather","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
+        let fullViews = ["diversion-journal","diversion-history","home","center","flight-weather","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
         let views = sizeIndex < 2 ? fullViews : ["home","center","flight-weather","planner","loading","loading-a350","loading-b777","settings","login","theme-morning","theme-day","theme-evening","theme-night"]
         if sizeIndex == 3 {
             lockWindowedSize()
@@ -540,7 +657,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try png.write(to: folder.appendingPathComponent(name + ".png"))
-                let releasePreview = ["density-0-home", "density-0-journal", "density-0-actual", "density-0-fleet"].contains(name)
+                let releasePreview = ["density-0-diversion-journal","density-0-diversion-history","density-0-home", "density-0-journal", "density-0-actual", "density-0-fleet"].contains(name)
                 if releasePreview || name.hasPrefix("mac-flight-updates-") || name == "mac-intro-failure" || ["density-1-home", "density-1-loading-b777", "density-0-planner"].contains(name) {
                     let width: CGFloat = releasePreview ? 1200 : 720
                     let size = NSSize(width: width, height: width * image.size.height / image.size.width)
@@ -744,20 +861,17 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             status:'Уход на запасной',date:'2026-11-20',std:'21:00',sta:'23:55',atd:'21:15',ata:'23:40'};
           data.flights.push(diversion);
           const diversionSummary = flightRouteSummary(diversion);
-          check(routeProgress(diversion) === 50 && diversionSummary.includes('route-rail-stop') && diversionSummary.includes('USSS'), 'alternate landing track');
+          check(routeProgress(diversion)===100 && awaitingContinuation(diversion) && diversionSummary.includes('USSS'), 'landed at the alternate');
           editContinuation(diversion);
-          const onward = byId('continuationForm');
-          check(onward.elements.date.value === '21.11.2026' && onward.elements.std.value === '00:40' && parseFlightTime(onward.elements.sta.value), 'onward flight defaults across midnight');
-          onward.elements.std.value = '00:55';
-          onward.requestSubmit();
-          check(diversion.continuation?.std === '00:55', 'onward departure remains editable');
-          diversion.continuation.status='Выполнен';
-          diversion.continuation.ata='01:45';
-          check(routeProgress(diversion) === 100, 'alternate route completed after onward landing');
+          const onward=byId('editForm');
+          check(onward.elements.date.value==='20.11.2026' && onward.elements.std.value==='23:55' && onward.elements.sta.value==='23:55', 'onward plan starts at the original planned arrival');
+          closeFlightPlanner();
+          check(appendContinuation(diversion,{dep:'USSS',arr:'USPP',date:diversion.date,std:'23:55',sta:'23:55',type:'Регулярный'}), 'one nested onward flight');
+          Object.assign(diversion.continuation,{status:'Выполнен',ata:'01:45',ataDate:'2026-11-21'});
+          check(routeProgress(diversion)===100 && flown(diversion), 'final destination reached');
           check(completedRoutes([diversion]).routes[0].codes.join('/') === 'USPP/UUEE', 'map retains scheduled endpoints');
           document.querySelector('[data-page=journal]').click();
-          check(document.querySelectorAll('.flight-board tbody tr').length===2 &&
-                document.querySelector('.board-original')?.textContent === 'Пермь', 'adjacent diversion and onward journal rows');
+          check(document.querySelectorAll('.flight-board tbody tr').length===1 && !document.querySelector('.board-original') && document.querySelector('.diversion-count'), 'one journal row and final destination');
           const board=document.querySelector('.board-panel');
           check(board.scrollWidth<=board.clientWidth+1, 'logbook fits viewport');
           document.querySelector('[data-page=pilot]').click();
@@ -1024,7 +1138,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 struct FlightDeckMain {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test") { setbuf(stdout, nil) }
-        let app = NSApplication.shared
+        let app = FlightDeckApplication.shared
         let delegate = FlightDesk()
         app.delegate = delegate
         app.setActivationPolicy(CommandLine.arguments.contains("--self-test") ? .accessory : .regular)

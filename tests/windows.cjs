@@ -192,12 +192,12 @@ async function testApplication() {
     await page.locator('#plannerSave').click();
     if(await page.locator('#confirmReturnFlight').count())await page.locator('#dialog [data-action=close]').click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
+    await page.evaluate(() => { data.flights[0].note='legacy note'; });
     await page.locator('[data-action=edit]').click();
-    assert.equal(await page.locator('#editForm [name=note]').count(), 1);
-    await page.locator('#editForm [name=note]').fill('Примечание после сохранения');
+    assert.equal(await page.locator('#editForm [name=note]').count(), 0);
     await page.locator('#plannerSave').click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
-    assert.equal(await page.evaluate(() => data.flights[0].note), 'Примечание после сохранения');
+    assert.equal(await page.evaluate(() => data.flights[0].note), 'legacy note');
     await page.locator('#sidebarPages [data-page=journal]').click();
     assert.match(await page.locator('.flight-board tbody').textContent(), /AFL 002S/);
     assert.equal(await page.evaluate(() => data.flights[0].pax), 42);

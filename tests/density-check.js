@@ -1,5 +1,5 @@
 // Native WebKit/Electron UI review. Synthetic account only; never attaches a real session.
-const densityViews=['home','center','flight-weather','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
+const densityViews=['diversion-journal','diversion-history','home','center','flight-weather','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
 function prepareDensityReview(language='ru') {
  queueCloudSync=()=>{};clearTimeout(cloudTimer);cloudBusy=false;
  cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};journalOwner='density-review';
@@ -38,7 +38,8 @@ async function densityView(name) {
  else if(name==='feedback')openFeedback();
  else if(name==='return-prompt')offerReturnFlight(densityFlight);
  else if(name==='continuation'){const f={...densityFlight,status:'Уход на запасной',diversionAirport:'USPP'};data.flights=[f];editContinuation(f);}
- else if(name==='continuation-actual'){const f={...densityFlight,status:'Уход на запасной',diversionAirport:'USPP',continuation:{date:densityFlight.date,std:'20:00',sta:'22:00',atd:'20:05',dep:'USPP',arr:'UUEE',status:'Вылетел'}};data.flights=[f];editContinuation(f);}
+ else if(name==='diversion-journal'||name==='diversion-history'){await checkDiversions(name);}
+ else if(name==='continuation-actual'){const f={...densityFlight,status:'Уход на запасной',diversionAirport:'USPP',continuation:{date:densityFlight.date,std:'20:00',sta:'22:00',atd:'20:05',dep:'USPP',arr:'UUEE',status:'Вылетел'}};data.flights=[f];editFlight(f);}
  else if(name==='profile-name')editProfileName();
  else if(name==='photo-crop'){const img=new Image();img.src=brandImage;await img.decode();editProfileCrop(img,profilePhotoOwner());}
  else if(name==='settings')editSettings();
@@ -103,3 +104,61 @@ window.verifyDensitySuite=async function(){
  results.push(await verifyFlightUpdates(appLanguage()));restoreFlightUpdateFixture();
  prepareDensityReview(appLanguage());return results;
 };
+
+async function checkDiversions(view){
+ const check=(condition,message)=>{if(!condition)throw Error('Diversion: '+message);};
+ const root={...densityFlight,status:'Вылетел',std:'15:00',atd:'15:05',sta:'18:00',ata:'',pax:180,note:'legacy-only'};
+ data.airports.push({icao:'USSS',cityRu:'Екатеринбург',cityEn:'Yekaterinburg',timezone:'Asia/Yekaterinburg'},
+  {icao:'UHSS',cityRu:'Южно-Сахалинск',cityEn:'Yuzhno-Sakhalinsk',timezone:'Asia/Sakhalin'});
+ data.flights=[root];page='center';explicitAircraft=true;selected=root.id;render();
+ const field=(form,name,value)=>{
+  form.elements[name].value=value;form.elements[name].dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ const actual=(alternateCode,atd,ata,local=false)=>{
+  document.querySelector(alternateCode?'[data-action="divert"]':'[data-action="edit"]').click();
+  const form=byId('editForm');
+  const status=alternateCode?'Уход на запасной':ata?'Выполнен':'Вылетел';
+  field(form,'status',status);
+  if(alternateCode)field(form,'diversionAirport',alternateCode);
+  field(form,'atdDate','01.12.2026');field(form,'atd',atd);
+  if(ata){
+   field(form,local?'ataLocalDate':'ataDate',local?'02.12.2026':'01.12.2026');
+   field(form,local?'ataLocal':'ata',ata);
+  }
+  form.requestSubmit();
+  check(!byId('dialog').open,'actual editor saved '+status+' '+alternateCode);
+ };
+ const plan=(arrival,type)=>{
+  document.querySelector('[data-action="continuation"]').click();
+  const form=byId('editForm'),last=physicalLegs(root).at(-1);
+  check(form.elements.std.value===last.sta&&form.elements.sta.value===last.sta,'same planned instant');
+  check(form.elements.dep.value===last.arr&&form.elements.arr.value===root.arr,'onward endpoints');
+  if(type)field(form,'type',type);
+  if(arrival)field(form,'sta',arrival);
+  byId('plannerNext').click();byId('plannerNext').click();byId('plannerSave').click();
+  check(page==='center'&&data.flights.length===1,'same root after planner save');
+  check(!root.continuation.atd&&!root.continuation.ata,'fresh leg has empty facts');
+ };
+ actual('USSS','15:05','18:37');
+ check(awaitingContinuation(root)&&!Number.isFinite(destinationArrival(root))&&transportedPassengers([root])===0,'first alternate landing');
+ editContinuation(root);closeFlightPlanner();check(awaitingContinuation(root),'cancel keeps recorded landing');
+ plan(null,'Перегоночный');check(root.continuation.pax===0,'empty ferry saved');
+ actual(null,'18:45','');check(!Number.isFinite(flightTimes(root.continuation).estimatedArrival)&&routeProgress(root)===0,'zero-duration plan');
+ actual('USSS','18:45','19:05');
+ plan('20:00',null);check(root.continuation.type==='Перегоночный'&&root.continuation.pax===0,'ferry inherited');
+ actual(null,'19:15','');actual('UHSS','19:15','06:45',true);
+ check(displayRouteLeg(root).ata==='19:45'&&awaitingContinuation(root),'local landing crosses midnight');
+ const waiting=JSON.parse(JSON.stringify(root));
+ plan(null,null);check(root.continuation.std==='20:00','manual plan inherited');
+ actual(null,'20:05','');actual(null,'20:05','21:00');
+ check(physicalLegs(root).length===4&&flightAirborneMinutes(root)===317,'four airborne legs without ground time');
+ check(transportedPassengers(data.flights)===180&&root.note==='legacy-only','final passengers and legacy note');
+ check(undoCompletion(root.id)&&transportedPassengers(data.flights)===0,'undo final completion');
+ actual(null,'20:05','21:00');check(transportedPassengers(data.flights)===180,'resave');
+ if(view==='diversion-history'){byId('continuationPanel').scrollIntoView({block:'center'});return;}
+ data.flights=[waiting];page='journal';render();
+ const row=document.querySelector('.flight-board tbody tr'),cities=row.querySelectorAll('.board-city');
+ check(document.querySelectorAll('.flight-board tbody tr').length===1&&cities.length===2,'single row');
+ check(Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<2,'city alignment');
+ check(row.querySelector('.board-original del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
+}

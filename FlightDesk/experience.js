@@ -15,7 +15,7 @@ const airportCountry=a=>a?.countryCode||knownCountries[a?.country?.trim().toUppe
 const preferences=()=>{
  return {profileName:'',...data.preferences};
 };
-const summaryFlights=()=>data.flights.filter(f=>!f.demo);
+const summaryFlights=()=>{const linked=linkedContinuationIds(data.flights);return data.flights.filter(f=>!f.demo&&!linked.has(f.id));};
 const mapKeyPattern=/^[A-Za-z0-9_-]{20,120}$/;
 const mapConfig=JSON.parse(byId('map-config').textContent);
 const tilesKey=mapConfig.tilesKey;

@@ -22,7 +22,7 @@ function flightTimes(f) {
  }
  const duration=scheduledArrival-scheduledDeparture;
  const estimatedArrival=!preflightStatuses.includes(f.status)&&f.status!=='Отменен'&&
-  Number.isFinite(actualDeparture)&&duration>=0?actualDeparture+duration:NaN;
+  Number.isFinite(actualDeparture)&&duration>0?actualDeparture+duration:NaN;
  return {scheduledDeparture,scheduledArrival,actualDeparture,actualArrival,estimatedArrival};
 }
 function actualFlightMinutes(f,times=flightTimes(f)) {
@@ -59,12 +59,13 @@ function setFlightStatus(f,status,now=Date.now()) {
  return true;
 }
 function changeFlightStatus(f,status){
- const before=cloneEditing(f);
- if(!setFlightStatus(f,status)){
+ const leg=f.continuation||f,before=cloneEditing(leg),updated={...leg};
+ const inbound=f.continuation?flightTimes(priorDiversions(f).at(-1)||f).actualArrival:NaN;
+ if(!setFlightStatus(updated,status)||flightTimes(updated).actualDeparture<inbound||flightTimes(updated).actualArrival<inbound){
   notice(tr("Прилет должен быть после вылета."));
   return;
  }
- rememberCompletion(f,before);save();
+ Object.assign(leg,updated);rememberCompletion(f,before,f.continuation?'continuation':'flight');save();
  render();
 }
 const stampLabel = (value,date) => Number.isFinite(value)?formatTime(value,date)+' UTC':'—';
@@ -72,7 +73,7 @@ function destinationArrival(f,times=flightTimes(f)) {
  if(f.status==='Отменен'||preflightStatuses.includes(f.status)) return NaN;
  if(!isDiversion(f)) return times.actualArrival;
  const next=continuationLeg(f);
- return next&&next.status!=='Отменен'?flightTimes(next).actualArrival:NaN;
+ return next&&!isDiversion(next)&&next.status!=='Отменен'?flightTimes(next).actualArrival:NaN;
 }
 function arrivalDelay(f) {
  const times=flightTimes(f);
@@ -93,7 +94,8 @@ function journalStatus(f) {
  if (f.status==='Отменен'||preflightStatuses.includes(f.status)) return f.status;
  if (isDiversion(f)) {
   const next=continuationLeg(f);
-  return next&&legFlown(next)?'Выполнен':f.status;
+  if(awaitingContinuation(f))return 'Ожидает продолжения';
+  return next&&next.status!=='Отменен'?(legFlown(next)?'Выполнен':next.status):f.status;
  }
  return f.ata ? 'Выполнен' : f.status;
 }
@@ -103,7 +105,7 @@ function flightTable(rows) {
  return `<div class="table-wrap"><table class="journal-table flight-summary-table"><thead><tr><th>${tr("Дата UTC")}</th><th>${tr("Рейс")}</th><th>${tr("Борт")}</th><th>${tr("Маршрут")}</th><th>${tr("Статус")}</th><th></th></tr></thead><tbody>`+
  rows.map(f=>'<tr class="'+(arrivalDelay(f)>0?'arrival-late':statusColors[journalStatus(f)]||'')+'"><td>'+displayDate(f.date)+'</td><td>' +flightNumber(f)+'</td><td class="board-aircraft"><span class="aircraft-model">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td><td><div class="codes">'+codeLabel(f.dep)+' <span>→</span> '+codeLabel(f.arr)+'</div></td><td><div class="flight-badges">'+statusBadge(f)+delayBadge(f)+'</div></td><td><button data-flight="'+esc(f.id)+`">${tr("Открыть")}</button></td></tr>`).join('')+'</tbody></table></div>';
 }
-const flown = f => isDiversion(f) ? !!continuationLeg(f)&&legFlown(continuationLeg(f)) : legFlown(f);
+const flown = f => isDiversion(f) ? !!continuationLeg(f)&&!isDiversion(continuationLeg(f))&&legFlown(continuationLeg(f)) : legFlown(f);
 function loggedMinutes(f) {
  const elapsed=actualFlightMinutes(f);
  if(elapsed!==null)return elapsed;
@@ -142,13 +144,13 @@ function flightStatusHint(f,status){
  return tr(status==='Вылетел'&&!f.atd?'Запишет фактический вылет сейчас':status==='Выполнен'&&!f.ata?'Запишет фактический прилёт сейчас':'Без изменения времени этапов');
 }
 function nextFlightButton(f) {
- const next=nextStatus[f.status];
+ const leg=displayRouteLeg(f),next=nextStatus[leg.status];
  return next&&workingFlight(summaryFlights())?.id===f.id
-  ? '<div class="flight-action-group status-action"><small>'+tr('Статус рейса')+'</small><button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Сменить статус')+' → '+tr(next)+'</button><small>'+flightStatusHint(f,next)+'</small></div>' : '';
+  ? '<div class="flight-action-group status-action"><small>'+tr('Статус рейса')+'</small><button class="flight-next" data-next-flight="'+esc(f.id)+'">'+tr('Сменить статус')+' → '+tr(next)+'</button><small>'+flightStatusHint(leg,next)+'</small></div>' : '';
 }
 function advanceFlight(id) {
  const f=workingFlight(summaryFlights());
- const next=f&&nextStatus[f.status];
+ const next=f&&nextStatus[displayRouteLeg(f).status];
  if(!next||id!==f.id)return;
  changeFlightStatus(f,next);
 }
@@ -169,8 +171,8 @@ function nextStageButton(next){
 }
 function advanceStage(key){
  const f=flight();
- if(!f||pendingStage(f)?.[0]!==key)return;
- recordFlightStage(f,key,new Date().toISOString());
+ if(!f||pendingStage(displayRouteLeg(f))?.[0]!==key)return;
+ recordFlightStage(f.continuation||f,key,new Date().toISOString());
  save();
  render();
  const target=document.querySelector('.preparation-next')||byId('preparationTitle');
@@ -188,12 +190,13 @@ function flightTimeStack(planned,actual,date,utc=false,estimated=false,showEstim
   '<strong class="time '+actualTimeTone(planned,actual,estimated)+'">'+label(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated&&showEstimate?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
 }
 function flightSummaryFacts(f,details=false) {
+ f=displayRouteLeg(f);
  const model=aircraftFor(f.tail),passengers=recordedPassengerCount(f);
  const item=(icon,label,value,detail='')=>`<div>${navIcon(icon)}<div><dt>${tr(label)}</dt><dd>${esc(value??'—')}</dd>${detail?`<dd class="flight-fact-note">${esc(detail)}</dd>`:''}</div></div>`;
  return '<dl class="flight-summary-facts dashboard-flight-details">'+
   item('pilot','Пассажиры',passengers,details&&model&&f.pax!=null?paxText(f):'')+
   item('fleet','Самолёт',model?aircraftModel(model):f.tail||'—',model?f.tail:'')+
-  item('journal','Тип рейса',tr(flightType(f)))+'</dl>';
+  item('journal','Тип рейса',(tr(flightType(f))+(f.type==='Перегоночный'?' · '+tr('без пассажиров'):'')))+'</dl>';
 }
 function flightSummaryTitle(f,upcoming=preflightStatuses.includes(f.status)) {
  return tr(f.status==='Отменен'?'Рейс':flown(f)?'Недавний рейс':upcoming?'Ближайший рейс':'Текущий рейс');
@@ -268,7 +271,7 @@ function pilot() {
  const cutoff = days => new Date(Date.now()-days*day).toISOString().slice(0,10);
  const recent = days => flightStats(rows.filter(f=>f.date>=cutoff(days)&&f.date<=dateUTC()));
  const landings = rows.reduce((total,f)=>total+
-  (isDiversion(f)?Number(alternateLanded(f))+Number(flown(f)):Number(legFlown(f))),0);
+  physicalLegs(f).filter(legFlown).length,0);
  const routes = completed.filter(f=>airport(f.dep)&&airport(f.arr));
  const domestic = routes.filter(f=>isDomestic(airport(f.dep))&&isDomestic(airport(f.arr))).length;
  const international = routes.filter(f=>airport(f.dep).country!==airport(f.arr).country).length;
@@ -304,7 +307,7 @@ function flightRouteSummary(f) {
  const estimated=!Number.isFinite(times.actualArrival)&&Number.isFinite(times.estimatedArrival);
  const endpoints=[
   {code:leg.dep,label:'Вылет',planned:times.scheduledDeparture,actual:preflightStatuses.includes(leg.status)?NaN:times.actualDeparture},
-  {code:leg.arr,label:'Прилет',planned:isDiversion(leg)?NaN:times.scheduledArrival,actual:estimated?times.estimatedArrival:times.actualArrival,estimated,arriving:true}
+  {code:leg.arr,label:'Прилет',planned:times.scheduledArrival,actual:estimated?times.estimatedArrival:times.actualArrival,estimated,arriving:true}
  ];
  const endpoint=({code,label,planned,actual,estimated,arriving})=>{
   const stamp=Number.isFinite(actual)?actual:planned, iata=airportIata(code);
@@ -317,18 +320,18 @@ function flightRouteSummary(f) {
    <span class="route-city">${esc(airportCity(code)||'—')}</span><span class="code">${codes}</span>
    ${routeAirportName(code)}</div>`;
  };
- const progress=routeProgress(f),elapsed=routeDisplayDuration(f),stop=isDiversion(f)&&alternate(f);
+ const progress=routeProgress(f),elapsed=routeDisplayDuration(f),stop=isDiversion(f);
  const rail=`<div class="route-rail">
   <span id="dashboardAirborne" class="route-duration">${elapsed}</span>
   <div id="flightTrack" class="flight-track" role="progressbar" aria-label="${tr('Прогресс рейса')}" aria-valuenow="${progress}" aria-valuetext="${esc(routeProgressLabel(f,progress))}" data-flight-id="${esc(f.id)}" style="--progress:${progress}%">
-   <span class="flight-track-fill"></span>${stop?'<span class="route-rail-stop"></span>':''}<span class="flight-marker" aria-hidden="true">${planeIcon}</span>
+   <span class="flight-track-fill"></span><span class="flight-marker" aria-hidden="true">${planeIcon}</span>
   </div></div>`;
  const weather=endpoints.map(({code,label,planned,estimated})=>
   `<section class="route-weather-area" aria-label="${tr(label)} · ${esc(code||'—')}">
    <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b></h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Подробнее')}</button>`:''}</div>
    ${weatherPanel(code,{route:true,placeholder:true,at:historical?null:estimated?times.estimatedArrival:planned,historical})}</section>`).join('');
  return '<div class="flight-route-summary">'+endpoint(endpoints[0])+rail+endpoint(endpoints[1])+'</div>'+
-  (stop?'<p class="route-stop-label">'+tr('Уход на запасной')+' · '+esc(alternate(f))+(leg.dep===alternate(f)?' → '+esc(f.arr):'')+'</p>':'')+
+  (stop?'<p class="route-stop-label">'+(awaitingContinuation(f)?tr('Ожидает продолжения')+' · '+esc(leg.arr)+' · ':'')+tr('Конечный пункт')+' · '+esc(f.arr)+'</p>':'')+
   `<div class="route-weather-grid" aria-label="${tr('Погода')}">${weather}</div>`;
 }
 function routeDisplayDuration(f,now=Date.now()) {
