@@ -268,25 +268,18 @@ function segmentProgress(leg,now) {
  return Math.max(0,Math.min(95,Math.round((now-start)/duration*100)));
 }
 function routeProgress(f,now=Date.now()) {
- if(f.status==='Отменен')return 0;
- if(flown(f))return 100;
- if(!isDiversion(f)||!alternate(f))return segmentProgress(f,now);
- if(!alternateLanded(f))return segmentProgress(f,now)/2;
- const next=continuationLeg(f);
- return 50+(next?segmentProgress(next,now)/2:0);
+ const leg=displayRouteLeg(f);
+ return legFlown(leg)?100:segmentProgress(leg,now);
 }
 function routeProgressLabel(f,progress) {
- if(f.status==='Отменен') return tr("Рейс отменен");
- if(progress===100) return tr("Прибыл");
- if(isDiversion(f)&&alternate(f)){
-  if(progress<50)return tr('Уход на запасной');
-  if(progress===50)return tr('Посадка на запасном');
- }
- if(progress===0) return tr("До вылета");
- return tr("В пути · расчетный прогресс");
+ if(awaitingContinuation(f))return tr('Ожидает продолжения');
+ if(f.status==='Отменен')return tr('Рейс отменен');
+ if(progress===100)return tr('Прибыл');
+ if(!displayRouteLeg(f).atd)return tr('До вылета');
+ return tr('В пути · расчетный прогресс');
 }
 function flightCenterHeading(f){
- const actions=f?`<div class="controls flight-summary-edit">${!isDiversion(f)?`<button type="button" data-action="divert">${tr('Уход на запасной')}</button>`:''}<button type="button" class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`:'';
+ const actions=f?`<div class="controls flight-summary-edit">${(!isDiversion(f)||continuationLeg(f)?.status==='Вылетел')?`<button type="button" data-action="divert">${tr('Уход на запасной')}</button>`:''}<button type="button" class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`:'';
  return `<header class="top section-heading flight-center-heading"><h1>${tr('Полетный центр')}</h1>${actions}</header>`+completionUndoBanner();
 }
 function center() {
@@ -298,22 +291,22 @@ function center() {
  const f = flight();
  const list = newest(summaryFlights().filter(f=>f.tail===tail));
  if (!f) return flightCenterHeading()+'<div class="panel empty"><h2>'+esc(aircraft().type)+`</h2><p class="muted">${tr("Для этого борта пока нет рейсов.")}</p></div>`;
- const times = f.stages || {};
- const nextStage=pendingStage(f);
+ const leg=displayRouteLeg(f);
+ const times = leg.stages || {};
+ const nextStage=pendingStage(leg);
  const stageRows = stages.map(([key,label,offset]) => {
-  const planned = clockOn(f.date,f.std)-preparationOffset(f,key,offset)*minute, actual = Date.parse(times[key]);
+  const planned = clockOn(leg.date,leg.std)-preparationOffset(leg,key,offset)*minute, actual = Date.parse(times[key]);
   const tone=actualTimeTone(planned,actual);
-  return '<tr'+(nextStage?.[0]===key?' class="stage-next-row"':'')+'><td>'+tr(label)+'</td><td class="clock">'+(Number.isFinite(planned)?formatTime(planned,f.date):'—')+'</td><td class="clock '+tone+'">'+
-  (Number.isFinite(actual)?formatTime(actual,f.date):'—')+'</td><td><button data-stage="'+key+'">'+(times[key]?tr("Изменить"):tr("Отметить"))+'</button></td></tr>';
+  return '<tr'+(nextStage?.[0]===key?' class="stage-next-row"':'')+'><td>'+tr(label)+'</td><td class="clock">'+(Number.isFinite(planned)?formatTime(planned,leg.date):'—')+'</td><td class="clock '+tone+'">'+
+  (Number.isFinite(actual)?formatTime(actual,leg.date):'—')+'</td><td><button data-stage="'+key+'">'+(times[key]?tr("Изменить"):tr("Отметить"))+'</button></td></tr>';
  }).join('');
  return flightCenterHeading(f)+'<div class="panel flight-hero flight-summary">'+flightSummaryHeading(f,flightSummaryTitle(f))+
  flightRouteSummary(f)+flightSummaryFacts(f,true)+
- '<div class="flight-details">'+routeSide(f,'dep',tr('Стоянка вылета'))+routeSide(f,'arr',tr('Стоянка прилета'))+'</div>' +
- (f.note?'<p class="facts muted">'+esc(f.note)+'</p>':'')+
- `<div class="flight-status-bar facts"><label>${tr("Статус рейса")}<span class="flight-select status-select `+(statusColors[f.status]||'scheduled')+'"><select id="status">'+statuses.map(s=>option(s,tr(s),f.status)).join('')+'</select></span></label><button type="button" data-action="apply-flight-status" id="applyFlightStatus" disabled>'+tr('Применить статус')+'</button><small class="muted" id="statusChangeHint">'+tr('Выбор в списке не меняет рейс. Нажми «Применить статус».')+'</small>'+nextFlightButton(f)+completionUndoButton(f)+'</div></div>'+flightWeatherPanels(f,[displayRouteLeg(f).dep,displayRouteLeg(f).arr])+weightSummary(aircraftFor(f.tail),f)+continuationPanel(f)+
+ '<div class="flight-details">'+routeSide(leg,'dep',tr('Стоянка вылета'))+routeSide(leg,'arr',tr('Стоянка прилета'))+'</div>' +
+ `<div class="flight-status-bar facts"><label>${tr("Статус рейса")}<span class="flight-select status-select `+(statusColors[leg.status]||'scheduled')+'"><select id="status">'+statuses.map(s=>option(s,tr(s),leg.status)).join('')+'</select></span></label><button type="button" data-action="apply-flight-status" id="applyFlightStatus" disabled>'+tr('Применить статус')+'</button><small class="muted" id="statusChangeHint">'+tr('Выбор в списке не меняет рейс. Нажми «Применить статус».')+'</small>'+nextFlightButton(f)+completionUndoButton(f)+'</div></div>'+flightWeatherPanels(f,[displayRouteLeg(f).dep,displayRouteLeg(f).arr])+weightSummary(aircraftFor(f.tail),leg)+continuationPanel(f)+
  `<div class="grid two facts flight-detail-panels"><section class="panel preparation-panel"><div class="preparation-heading"><h2 id="preparationTitle" tabindex="-1">${tr("Подготовка рейса")}</h2>`+nextStageButton(nextStage)+'</div>'+
- (`<table><thead><tr><th>${tr("Этап")}</th><th>${tr("План UTC")}</th><th>${tr("Факт UTC")}</th><th></th></tr></thead><tbody>`+stageRows+'</tbody></table>'+forecast(f))+
- `</section><section class="panel"><h2>${tr("Рейс")}</h2>`+[['baggageKg','Загрузка багажа'],['cargoKg','Коммерческий груз']].map(([key,label])=>f[key]==null?'':'<div class="strip row"><span>'+tr(label)+'</span><strong>'+Number(f[key])+' '+tr('кг')+'</strong></div>').join('')+`<div class="strip row"><span>${tr("Время полета по журналу")}</span><strong>`+duration(physicalLegs(f).length>1?flightStats([f]).minutes:actualFlightMinutes(f)??f.actualMinutes)+'</strong></div>'+
+ (`<table><thead><tr><th>${tr("Этап")}</th><th>${tr("План UTC")}</th><th>${tr("Факт UTC")}</th><th></th></tr></thead><tbody>`+stageRows+'</tbody></table>'+forecast(leg))+
+ `</section><section class="panel"><h2>${tr("Рейс")}</h2>`+[['baggageKg','Загрузка багажа'],['cargoKg','Коммерческий груз']].map(([key,label])=>leg[key]==null?'':'<div class="strip row"><span>'+tr(label)+'</span><strong>'+Number(leg[key])+' '+tr('кг')+'</strong></div>').join('')+`<div class="strip row"><span>${tr("Время полета по журналу")}</span><strong>`+duration(physicalLegs(f).length>1?flightStats([f]).minutes:actualFlightMinutes(f)??f.actualMinutes)+'</strong></div>'+
  (Number.isFinite(f.scheduledBlockMinutes)?`<div class="strip row"><span>${tr("Блок-время по плану")}</span><strong>`+duration(f.scheduledBlockMinutes)+'</strong></div>':'')+
  (f.sourceStatus?`<p class="muted">${tr("Статус в маршрутном листе:")} `+esc(f.sourceStatus)+'</p>':'')+
  `<label class="facts">${tr("Другой рейс борта")}<select id="flightPicker">`+list.map(x=>option(x.id,displayDate(x.date)+' · '+(x.number?formatFlightNumber(x.number):tr("Без номера"))+' · '+x.dep+' → '+x.arr,f.id)).join('')+'</select></label>'+
@@ -650,9 +643,9 @@ function openDialog(html, layout = '', anchor = null) {
  d.classList.add('dialog-enter');
 }
 byId('dialog').addEventListener('close',()=>closeCalendar());
-function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
+function editFlight(existing,divert=false,prefill=null,resumeDraft=null,segmentRoot=null) {
  const draft=resumeDraft||(!prefill&&data.flightDraft?.owner===editingOwner()?data.flightDraft:null);
- if(existing)return editActualFlight(existing,divert);
+ if(existing){const next=continuationLeg(existing);return editActualFlight(next||existing,divert,next?existing:null);}
  const f=existing?{...existing,diversionAirport:alternate(existing),status:divert?'Уход на запасной':existing.status}:{type:flightTypes[0],tail,dep:'',arr:'',date:dateUTC(),std:'',sta:'',status:statuses[0],stages:{},...prefill};
  const number=existing?formatFlightNumber(f.number??''):f.number??'';
  f.number=number;
@@ -665,7 +658,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
  const loadFields=field('pax','Пассажиры','number',!existing,'min="0" step="1"')+
   field('baggageKg','Загрузка багажа, кг','number',!existing,'min="0" step="1"')+
   field('cargoKg','Коммерческий груз, кг','number',!existing,'min="0" step="1"');
- const actualFields=['atd','ata','atdDate','ataDate','pax','baggageKg','cargoKg','actualMinutes','note'];
+ const actualFields=['atd','ata','atdDate','ataDate','pax','baggageKg','cargoKg' ,'actualMinutes'];
  const aircraftOptions=fleet.map(a=>option(a.tail,aircraftModel(a)+' · '+a.tail,f.tail)).join('');
  const plannerTime=(name,label,required=false)=>`<label>${tr(label)}${timeField(name,f[name],required,true)}</label>`;
  const plannerDate=(name,label,value)=>`<label>${tr(label)}${dateField(name,value,true)}</label>`;
@@ -676,7 +669,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   '<label>'+tr('Дата (Local)')+dateField(key+'LocalDate','',false)+'</label><label>'+tr('Время (Local)')+timeField(key+'Local','',false,true)+'</label></div></section>';
  const plannerClock=`<time class="planner-utc" data-planner-clock><strong data-utc-time></strong><span data-utc-date></span></time>`;
  const statusOptions=(existing?statuses.map(status=>[status,status]):plannerStatuses).map(([status,label,english])=>option(status,appLanguage()==='en'&&english?english:tr(label),f.status)).join('');
- openFlightPlanner(`<header class="section-heading planner-page-heading"><h1 id="flightEditorTitle" tabindex="-1">${tr('Новый рейс')}</h1></header>
+ openFlightPlanner(`<header class="section-heading planner-page-heading"><h1 id="flightEditorTitle" tabindex="-1">${tr(segmentRoot?'Следующий сегмент':'Новый рейс')}</h1></header>
  <form id="editForm" class="editor flight-editor" data-planning>
  <datalist id="icaoChoices">${airports}</datalist>
  ${!existing?`<ol class="planner-steps">${plannerTabs.map(([id,label])=>`<li><button type="button" data-step-indicator aria-controls="planner-${id}">${tr(label)}</button></li>`).join('')}</ol>`:''}
@@ -750,7 +743,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
  </div>
  </div>`:''}
  ${existing?`<details class="flight-editor-section flight-editor-extra"${actualFields.some(key=>f[key])?' open':''}>
- <summary>${tr('Фактические данные и примечание')}</summary>
+ <summary>${tr('Фактические данные')}</summary>
  <div class="flight-editor-fields">
  ${!f.atd||!f.ata?`<p class="muted full">${tr('Пока фактическое время не записано, в полях показано плановое.')}</p>`:''}
  ${field('atd','Вылет фактически UTC','time')+field('ata','Посадка фактически UTC','time')+
@@ -758,13 +751,21 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   loadFields+
   field('actualMinutes','Фактическое время полета, мин','number',false,'readonly')+
   ''}
- <label class="full">${tr('Примечание')}<textarea name="note" rows="2">${esc(f.note)}</textarea></label>
  </div></details>`:''}</div>
  <footer class="flight-editor-footer"><div class="controls"><button type="button" data-action="planner-airport">${tr('Добавить аэропорт')}</button><button type="button" id="plannerClear">${tr('Очистить всё')}</button></div><div class="controls"><button type="button" data-action="cancel-planner">${tr('Отмена')}</button>
  ${!existing?`<button type="button" id="plannerBack">${tr('Назад')}</button><button type="button" id="plannerNext" class="primary">${tr('Далее')}</button>`:''}
  <button type="submit" id="plannerSave" class="primary">${tr('Сохранить')}</button></div></footer>
  </form>`);
  const form=byId('editForm');
+ const previousContinuation=segmentRoot?.continuation;
+ if(segmentRoot){
+  form.segmentRoot=segmentRoot;
+  form.dataset.owner=editingOwner();
+  for(const name of ['dep','arr','flightCode','number','airline'])form.elements[name].readOnly=true;
+  for(const name of ['tail','status'])form.elements[name].disabled=true;
+  form.querySelector('[data-action="planner-airport"]').hidden=true;
+  byId('plannerClear').hidden=true;
+ }
  form.returnFlight=Boolean(draft?.returnFlight||prefill?.returnFlight);
  form.addEventListener('input',event=>{
   event.target.setCustomValidity?.('');
@@ -786,7 +787,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
  }
  if(!existing){
   bindAirline(form);
-  bindDurationEstimate(form);bindCompletedFlightTimes(form);bindPlanningSteps(form);bindPlannerDraft(form,draft);bindPlannerWeather(form);
+  bindDurationEstimate(form);bindCompletedFlightTimes(form);bindPlanningSteps(form);if(!segmentRoot)bindPlannerDraft(form,draft);bindPlannerWeather(form);
  }
  const updateDiversion=()=>{
   if(!form.elements.diversionAirport)return;
@@ -817,6 +818,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   values.arr=resolveAirportInput(values.arr);
   values.diversionAirport=resolveAirportInput(values.diversionAirport??'');
   if(!validateSchedule(form,values))return;
+  if(segmentRoot){values.tail=segmentRoot.tail;values.status='Запланирован';}
   if(!existing){
    values.number=plannedFlightNumber(values.flightCode,values.number);
    values.airline=values.airline.trim();
@@ -853,6 +855,12 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
   const weights=aircraftWeights(aircraftFor(values.tail),values);
   if(weights.warnings.length){form.elements.cargoKg.setCustomValidity(tr('Превышено ограничение')+' '+weights.warnings.map(w=>w.key).join(', '));form.reportValidity();return;}
   if(form.dataset.estimatedMinutes) values.estimatedMinutes=Number(form.dataset.estimatedMinutes);
+  if(segmentRoot){
+   if(!data.flights.includes(segmentRoot)||segmentRoot.continuation!==previousContinuation||
+      !appendContinuation(segmentRoot,values)){notice(tr('Рейс изменился. Открой его снова.'));return;}
+   form.dataset.plannerCommitted='true';
+   explicitAircraft=true;tail=segmentRoot.tail;selected=segmentRoot.id;page='center';save();render();return;
+  }
   const {returnFlight,...base}=f;
   const result={...base,...values,status:f.status,id:f.id||'flight-'+Date.now()+'-'+Math.random().toString(36).slice(2,7)};
   if(!setFlightStatus(result,values.status)){
@@ -881,7 +889,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null) {
 
 }
 function editStage(key) {
- const f=flight(), [,label,offset]=stages.find(s=>s[0]===key);
+ const root=flight(),f=displayRouteLeg(root),stored=root.continuation||root, [,label,offset]=stages.find(s=>s[0]===key);
  const planned=clockOn(f.date,f.std)-preparationOffset(f,key,offset)*minute;
  const saved=f.stages?.[key];
  const initial=saved?.slice(0,16)||(Number.isFinite(planned)?new Date(planned).toISOString().slice(0,16):new Date().toISOString().slice(0,16));
@@ -895,7 +903,7 @@ function editStage(key) {
  (saved?`<button type="button" id="clearStage">${tr("Снять отметку")}</button>`:'')+'</div></form>');
  const form=byId('stageForm');
  const syncLocal=bindStageLocalTimes(form,f.dep);
- const commit=(value,fuel)=>{if(fuel)Object.assign(f,fuel);recordFlightStage(f,key,value);save();byId('dialog').close();render();};
+ const commit=(value,fuel)=>{if(fuel)Object.assign(stored,fuel);recordFlightStage(stored,key,value);save();byId('dialog').close();render();};
  const refreshFuel=()=>{if(key==='fuel')byId('fuelWeights').innerHTML=weightSummary(aircraftFor(f.tail),{...f,...fuelEditorValues(form)});};
  if(key==='fuel'){form.addEventListener('input',event=>{form.elements.takeoffFuelKg.setCustomValidity('');form.elements.landingFuelKg.setCustomValidity('');refreshFuel();});refreshFuel();}
  form.onsubmit=e=>{
@@ -1045,7 +1053,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  const t=e.target,d=t.dataset;
  if(t.id==='mapAirport'){selectMapAirport(t.value);}
- if(t.id==='status'){byId('applyFlightStatus').disabled=t.value===flight()?.status;byId('statusChangeHint').textContent=flightStatusHint(flight(),t.value);}
+ if(t.id==='status'){byId('applyFlightStatus').disabled=t.value===displayRouteLeg(flight()).status;byId('statusChangeHint').textContent=flightStatusHint(displayRouteLeg(flight()),t.value);}
  if(t.id==='flightPicker'){selected=t.value;render();}
  if(t.id==='airportFilter'){airportFilter=t.value;refreshAirports();}
  if(t.id==='regionFilter'){regionFilter=t.value;refreshAirports();}
@@ -1057,7 +1065,7 @@ document.addEventListener('change',e=>{
  if(t.id==='statusFilter'){statusFilter=t.value;render();}
  if(t.id==='journalFilter'){journalFilter=t.value;render();}
  if(d.stand){
-  const f=flight();
+  const root=flight(),f=root.continuation||root;
   if(t.value==='__manual'){t.value=f[d.stand]||'';manualStand(f,d.stand);}
   else {f[d.stand]=t.value;save();}
  }
