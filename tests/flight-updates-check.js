@@ -213,8 +213,8 @@ async function verifyFlightUpdates(language='ru'){
  check(byId('notice').textContent.includes(tr('Скопировано')),'weather report copy succeeds');
  report.close();await wait(40);
  const fixture=aviationWeather.get('UUEE');
- aviationWeather.cache.delete('UUEE');aviationWeather.failures.delete('metar:UUEE');
  compact.closest('.route-weather-area').querySelector('[data-action="flight-weather"]').click();
+ aviationWeather.cache.delete('UUEE');aviationWeather.failures.delete('metar:UUEE');
  updateWeatherPanels();check(compact.querySelector('[data-state=empty]'),'missing weather state');
  check(report.querySelector('[data-state=empty]')&&!report.querySelector('.weather-tile-grid'),'detail empty state omits missing measurements');
  aviationWeather.inflight.add('metar:UUEE');updateWeatherPanels();check(compact.querySelector('[data-state=loading]'),'loading weather state');
