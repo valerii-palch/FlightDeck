@@ -564,6 +564,7 @@ function render() {
  const main=byId('main'),workspace=main.parentElement;
  if(plannerPage&&(page!=='planner'||plannerPage.owner!==editingOwner())){
   if(page==='planner')page='home';
+  closeCalendar();
   byId('editForm')?.disposePlannerDraft?.();
   plannerPage=null;
  }
@@ -595,7 +596,7 @@ function render() {
  '<div class="window-right"><time class="toolbar-utc" id="utcClock">'+utcLabel()+`</time><button class="icon-button" data-action="settings" aria-label="${tr("Настройки")}">`+toolbarIcon('settings')+'</button></div>';
 
  renderSidebar();
- if(page==='planner'&&main.dataset.page==='planner'&&main.querySelector('[data-planning]'))return;
+ if(page==='planner'&&main.dataset.page==='planner'&&main.firstElementChild)return;
  main.dataset.page = page;
  main.innerHTML=page==='planner'?'':(['home','airport','center'].includes(page)?'':'<header class="top section-heading"><h1>'+(page==='aircraft'?detailTail:tr(pages.find(p=>p[0]===page)[1]))+'</h1></header>')+
  (page==='center'?'':completionUndoBanner())+({home,center,fleet:fleetPage,aircraft:aircraftPage,airports:airportsPage,airport:airportPage,journal,pilot}[page])();
