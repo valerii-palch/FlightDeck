@@ -735,13 +735,14 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           const calendar = document.querySelector('dialog.calendar-popover');
           const bounds = calendar.getBoundingClientRect();
           check(calendar.open && bounds.width > 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight, 'calendar fits viewport above form');
-          calendar.querySelector('.calendar-days button.today').click();
-          check(!calendar.isConnected && byId('dialog').open, 'date selection leaves editor open');
+          calendar.lastElementChild.click();
+          check(!calendar.isConnected && byId('dialog').open && editor.elements.date.value===displayDate(dateUTC()), 'Today selects the current date and leaves the editor open');
           document.querySelector('#dialog').close();
           const diversion = {id:'diversion-test',number:'TEST',tail:fleet[0].tail,dep:'UUEE',arr:'USPP',diversionAirport:'USSS',
             status:'Уход на запасной',date:'2026-11-20',std:'21:00',sta:'23:55',atd:'21:15',ata:'23:40'};
           data.flights.push(diversion);
-          check(routeProgress(diversion) === 50 && routeOverview(diversion).includes('USSS'), 'alternate landing track');
+          const diversionSummary = flightRouteSummary(diversion);
+          check(routeProgress(diversion) === 50 && diversionSummary.includes('route-rail-stop') && diversionSummary.includes('USSS'), 'alternate landing track');
           editContinuation(diversion);
           const onward = byId('continuationForm');
           check(onward.elements.date.value === '21.11.2026' && onward.elements.std.value === '00:40' && parseFlightTime(onward.elements.sta.value), 'onward flight defaults across midnight');
