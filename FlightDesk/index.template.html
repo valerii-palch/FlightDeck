@@ -168,10 +168,9 @@ function flightFormValues(form,scope=form) {
  }
  return values;
 }
-const utcLabel=(now=new Date())=>{
- const [date,time]=now.toISOString().split('T');
- return displayDate(date)+' · '+time.slice(0,8)+' UTC';
-};
+const displayDateTime=iso=>displayDate(iso.slice(0,10))+' '+iso.slice(11,16);
+const displayMoment=stamp=>Number.isFinite(stamp)?displayDateTime(new Date(stamp).toISOString()):'—';
+const utcLabel=(now=new Date())=>displayDateTime(now.toISOString())+' UTC';
 const toolbarIcon=kind=>{
  const icons={
   add:'<path d="M12 5v14M5 12h14"/>',
@@ -645,7 +644,7 @@ function openDialog(html, layout = '', anchor = null) {
 byId('dialog').addEventListener('close',()=>closeCalendar());
 function editFlight(existing,divert=false,prefill=null,resumeDraft=null,segmentRoot=null) {
  const draft=resumeDraft||(!prefill&&data.flightDraft?.owner===editingOwner()?data.flightDraft:null);
- if(existing){const next=continuationLeg(existing);return editActualFlight(next||existing,divert,next?existing:null);}
+ if(existing)return editActualFlight(existing,divert);
  const f=existing?{...existing,diversionAirport:alternate(existing),status:divert?'Уход на запасной':existing.status}:{type:flightTypes[0],tail,dep:'',arr:'',date:dateUTC(),std:'',sta:'',status:statuses[0],stages:{},...prefill};
  const number=existing?formatFlightNumber(f.number??''):f.number??'';
  f.number=number;
@@ -1026,6 +1025,7 @@ document.addEventListener('click',e=>{
  if(d.action==='new') requestNewFlight();
  if(d.action==='cancel-planner') closeFlightPlanner();
  if(d.action==='edit') editFlight(flight());
+ if(d.action==='edit-leg'&&flight())editActualFlight(flight(),false,Number(d.legIndex));
  if(d.action==='delete-flight') confirmFlightDeletion(flight());
  if(d.action==='divert') editFlight(flight(),true);
  if(d.action==='continuation') editContinuation(flight());
