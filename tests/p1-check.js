@@ -39,7 +39,7 @@ async function verifyP1Scenarios(capture='cloud',language='ru'){
  // The raw draft must also retain partially entered or invalid values.
  form.restorePlanningStep(0);set(form,'std','25:99');savePlannerDraft(form);addPlannerAirport();byId('dialog').close();await wait(80);
  check(byId('editForm').elements.std.value==='25:99','invalid raw time is not discarded');
- byId('editForm').dataset.plannerCommitted='true';byId('dialog').close();
+ byId('editForm').dataset.plannerCommitted='true';closeFlightPlanner();
  const makeFlight=()=>({id:'p1-flight',number:'AFL 002S',tail:fleet[0].tail,dep:'UUEE',arr:'VVCR',date:dateUTC(),std:'00:10',sta:'01:40',status:'Запланирован',pax:42,note:'Original'});
  data.flights=[makeFlight()];tail=fleet[0].tail;selected='p1-flight';explicitAircraft=true;page='center';render();
  document.querySelector('[data-next-stage]').click();

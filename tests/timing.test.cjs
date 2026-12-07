@@ -9,7 +9,7 @@ vm.runInContext(readFileSync(join(__dirname,'../FlightDesk/views.js'),'utf8')+
  const minute=60000;
  const clockOn=(date,time)=>time?Date.parse(date+'T'+time+':00Z'):NaN;
  const airportInfo=code=>({timezone:{UUEE:'Europe/Moscow',KJFK:'America/New_York'}[code]});
- globalThis.times=flightTimes;globalThis.local=airportLocalStamp;globalThis.utc=localToUTC;
+ globalThis.times=flightTimes;globalThis.local=airportLocalStamp;globalThis.utc=localToUTC;globalThis.tone=actualTimeTone;
 `,context);
 const base={date:'2026-12-31',std:'23:00',sta:'01:00',status:'Вылетел',atd:'23:45'};
 test('ETA uses actual departure and original duration across year boundary',()=>{
@@ -22,6 +22,17 @@ test('explicit multi-day schedules and actual arrival keep separate dates',()=>{
  const t=context.times({...base,staDate:'2027-01-03',ata:'02:00',ataDate:'2027-01-04'});
  assert.equal(new Date(t.estimatedArrival).toISOString(),'2027-01-03T01:45:00.000Z');
  assert.equal(new Date(t.actualArrival).toISOString(),'2027-01-04T02:00:00.000Z');
+});
+test('actual time accents compare each entire timestamp and exclude missing or estimated values',()=>{
+ const schedule={...base,status:'Выполнен',ata:'00:59',ataDate:'2027-01-01'};
+ const mixed=context.times(schedule);
+ assert.equal(context.tone(mixed.scheduledDeparture,mixed.actualDeparture),'late');
+ assert.equal(context.tone(mixed.scheduledArrival,mixed.actualArrival),'good');
+ assert.equal(context.tone(mixed.scheduledArrival,mixed.scheduledArrival),'good');
+ assert.equal(context.tone(mixed.scheduledArrival,Date.parse('2027-01-02T00:50Z')),'late');
+ assert.equal(context.tone(NaN,mixed.actualDeparture),'');
+ assert.equal(context.tone(mixed.scheduledDeparture,NaN),'');
+ assert.equal(context.tone(mixed.scheduledArrival,mixed.actualArrival,true),'');
 });
 test('preflight, cancelled and missing departures have no ETA',()=>{
  for(const f of [{...base,status:'Запланирован'},{...base,status:'Отменен'},{...base,atd:''}])

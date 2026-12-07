@@ -1,127 +1,104 @@
 # История выпусков
 
-## v0.6.7
+## v0.7.0
 
-- На главной номер рейса и заголовки карточек открывают нужный раздел. Карточки выровнены, а редактирование и уход на запасной доступны вверху Полётного центра.
-- В подробной погоде видны условия, время наблюдения, авиационные показатели и периоды прогноза. Исходные сводки можно раскрыть и скопировать.
-- Тему можно выбрать вручную или оставить автоматическую смену. Улучшена читаемость верхней панели днём. Описание обновления показывается на языке приложения.
-- Добавлены пять достижений по общему числу перевезённых пассажиров, включая прошлые рейсы.
-- Черновик хранится 12 часов с последнего изменения. После этого при добавлении рейса откроется новая форма.
+### Что изменилось с 0.6.0
 
-### English
-
-- Open flight details from the flight number and other sections from their card titles. Home cards line up, and Edit and Divert actions are at the top of Flight Center.
-- Detailed airport weather shows conditions, observation time, aviation readings, and forecast periods. You can expand and copy the original reports.
-- Choose a theme or let it follow the time of day. The daytime toolbar is easier to read. Update notes follow the app language.
-- Five milestones count all passengers carried, including on past flights.
-- Flight drafts expire 12 hours after the last edit. After that, adding a flight opens a fresh form.
-
-## v0.6.6
-
-- Главная и подробности рейса показывают маршрут, статус, прогресс и время вылета и прилёта в общей компоновке.
-- Погода по обоим аэропортам собрана в две компактные области. Исходные сводки можно открыть, обновить и скопировать.
-- Окно рассчитано на рабочую область 1500×900 и подстраивается под меньшие экраны. В macOS выровнена верхняя панель, в Windows слева появилась стеклянная кнопка закрытия.
-
-### English
-
-- Home and flight details share a layout for the route, status, progress, and departure and arrival times.
-- Airport weather appears in two compact sections. Original reports can be opened, refreshed, and copied.
-- The window uses a 1500×900 layout and adapts to smaller displays. The Mac toolbar is aligned with the native controls. On Windows, a glass close button sits on the left.
-
-## v0.6.5
-
-- Аэропорты открываются на отдельных страницах с погодой, фото и настройками. При возврате каталог сохраняет поиск и место в списке.
-- Главная стала компактнее. Карточки выровнены по сетке и сохраняют размер по содержимому.
-- Обычное окно занимает меньше места и подстраивается под небольшие экраны. На Mac по-прежнему можно перейти в полноэкранный режим.
-- Утро, день, вечер и ночь стали контрастнее. Заставка запуска подстраивается под время суток и учитывает системную настройку уменьшения движения.
+- Выполнен редизайн карточки рейса и главного экрана.
+- Обновлены верхняя панель, шрифты и матовое оформление.
+- Поздний вылет и прилёт выделены жёлтым, ранний и точный — зелёным.
+- Действия рейса перенесены в верхнюю часть Полётного центра.
+- Улучшена читаемость статусов в журнале.
+- Добавление рейса открывается на отдельной странице.
+- Черновик восстанавливается после перезапуска и хранится 12 часов после последней правки.
+- Фактическое время можно заполнить по плану и изменить в UTC или Local.
+- Время окончания посадки автоматически подставляется через 20 минут после начала.
+- Исправлено повторное предложение добавить обратный рейс.
+- Погода по маршруту дополнена прогнозом, исходными сводками и копированием.
+- Последняя доступная погода сохраняется для просмотра без интернета.
+- Аэропорты открываются на отдельных страницах. Каталог запоминает поиск и позицию.
+- Обновлены карточки и характеристики самолётов, схемы салонов, хабы и профиль.
+- Улучшена случайная и ручная загрузка пассажиров, багажа и груза.
+- Количество топлива можно ввести при записи заправки. Вес пересчитывается после сохранения.
+- В профиле появился общий итог перевезённых пассажиров и пять достижений.
+- Добавлен ручной выбор темы.
+- Улучшены заставка и обучение с учётом настройки уменьшения движения.
+- Окно подстраивается под экран. На Mac сохранён полный экран, на Windows появилась кнопка закрытия.
+- Исправлен вылет приложения при закрытии окна на Mac.
+- Заметки об обновлении показываются на языке интерфейса.
 
 ### English
 
-- Airports open on dedicated pages with weather, photos and settings. Going back restores your search and position in the catalog.
-- Home is more compact. Cards align to the grid and size to fit their content.
-- The window takes up less space and adapts to smaller displays. Full screen is still available on Mac.
-- Morning, day, evening and night themes have more contrast. The startup screen follows the time of day and respects the system Reduce Motion setting.
+#### What changed since 0.6.0
 
-## v0.6.4
-
-- Увеличены шрифты, улучшены отступы и расположение элементов на главной, в разделах приложения и диалогах.
-- Обычное окно получило постоянный размер и подстраивается под небольшие экраны. На Mac сохранён полный экран с возвратом к прежнему размеру; на Windows разворачивание отключено.
-- Главная и загрузка самолёта помещаются без прокрутки в окне 960×700. Карточки главной больше не растягиваются из-за соседних блоков.
-- Исправлен вылет на Mac после закрытия окна.
-
-### English
-
-- Larger text and improved spacing throughout the home screen, app sections and dialogs.
-- The window now keeps a consistent size and adapts to smaller displays. Mac full screen restores the window size on exit; maximizing is disabled on Windows.
-- Home and aircraft loading fit without scrolling at 960×700. Home cards keep their natural size independently of adjacent cards.
-- Fixed a Mac crash after closing the window.
-
-## v0.6.3
-
-- Главная стала компактнее: время в полёте показано под самолётом, а основные сведения — в одной строке.
-- Обновлены карточки самолётов, схемы салонов, плашки хабов и плитки профиля.
-- В профиле появился общий итог перевезённых пассажиров без повторного подсчёта при посадке на запасном аэропорту.
-- Исправлены выделения в обучении и возврат на исходный экран.
-- Форма рейса стала компактнее: на этапе маршрута оставлена текущая погода, а на этапе загрузки — необходимые показатели веса.
-
-## v0.6.2
-
-- При открытии формы можно продолжить сохранённый черновик или начать новый рейс. Данные и этап заполнения сохраняются после перезапуска.
-- Погода в форме занимает постоянное место, а на главной показана короткой сводкой. Подробности можно раскрыть отдельно.
-- Погода убрана из общего списка аэропортов. Обновляются только нужные аэропорты.
-- Улучшены проверка времени и расшифровка погодных сводок и прогнозов. Старые ответы не заменяют более свежие данные.
-- При отсутствии интернета сохраняется последняя доступная погода с отметкой об актуальности.
-
-## v0.6.1
-
-- В форме рейса выровнены поля аэропортов, дат и времени. Погода показана над маршрутом, тип и статус рейса — рядом.
-- При каждом переходе к загрузке заново подбираются пассажиры, багаж и груз. Результат можно изменить вручную.
-- Количество топлива теперь вводится вместе с фактическим временем заправки. Вес самолёта пересчитывается после сохранения.
-- Исправлены отступы и выравнивание показателей веса.
-- Характеристики самолётов собраны в компактные тематические блоки.
+- Redesigned the flight card and Home screen.
+- Updated the toolbar, number fonts, and frosted glass appearance.
+- Late departures and arrivals appear in yellow. Early and on-time events appear in green.
+- Flight actions moved to the top of Flight Center.
+- Made flight statuses easier to read in the logbook.
+- New flights open on a dedicated page.
+- Drafts survive a restart and expire 12 hours after the last edit.
+- Actual times can start from the schedule and be edited in UTC or local time.
+- Boarding closes 20 minutes after it starts by default.
+- Fixed repeated prompts to add a return flight.
+- Route weather includes forecasts and original reports you can copy.
+- The last available airport weather is saved for offline viewing.
+- Airports have dedicated pages. The catalog remembers your search and position.
+- Updated aircraft cards and specifications, cabin diagrams, hubs, and the profile.
+- Improved automatic and manual entry of passengers, baggage, and cargo.
+- Fuel can be recorded with refueling. Aircraft weight updates after you save.
+- The profile shows total passengers carried and five passenger milestones.
+- Added manual theme selection.
+- Improved startup and the tutorial, with support for Reduce Motion.
+- The window adapts to your screen. Mac keeps full screen, and Windows has a close button.
+- Fixed a Mac crash when closing the window.
+- Update notes follow the app language.
 
 ## v0.6.0
 
-- Добавлена авиационная погода аэропортов: фактические условия, прогноз, исходные сводки и их расшифровка. Последние данные доступны без интернета с отметкой об актуальности.
-- Восстановлена случайная загрузка пассажиров, багажа и груза с учётом местного времени прибытия. Повторная генерация обновляет всю загрузку, ручной ввод сохранён.
-- Обновлены характеристики самолётов. Добавлены расчёты загрузки и веса с предупреждениями о превышении ограничений.
-- На главной появились четыре одинаковые плитки: время полёта, пассажиры, самолёт и тип рейса.
-- При добавлении выполненного рейса фактическое время заполняется отдельно от расписания, в UTC или местном времени.
-- Маршрут и время можно очистить, сохранив данные остальных этапов.
-- Обратный рейс предлагается добавить после сохранения исходного.
-- Исправлено управление окном: системные кнопки, разворачивание, изменение размера и возврат из полноэкранного режима.
+### Что изменилось с 0.5.0
 
-## v0.5.4
+- Добавлена авиационная погода с прогнозом и исходными сводками.
+- Последняя доступная погода сохраняется для просмотра без интернета.
+- Обновлены главная, карточка рейса, флот и значки достижений.
+- Изменённое плановое время зачёркивается. Переход суток выделен отдельно.
+- Фактическое время рейса и этапов можно вводить в UTC и местном времени.
+- Запись времени этапа и смена статуса выполняются отдельно.
+- Ошибочное завершение рейса можно отменить.
+- Добавлены автоматическая загрузка, характеристики самолётов и расчёт веса.
+- Маршрут можно очистить, сохранив данные других этапов.
+- После сохранения можно сразу добавить обратный рейс.
+- Черновик сохраняется при добавлении недостающего аэропорта.
+- Перед заменой локального или облачного журнала видны различия и запрос подтверждения.
+- Карты стали тёмными. Хабы можно отметить и синхронизировать между компьютерами.
+- Журнал и аэропорты можно очищать отдельно с сохранением профиля.
+- Названия удалённых аэропортов видны в старых рейсах.
+- Улучшены заставка, обучение и управление с клавиатуры.
+- Достижения можно прокручивать по горизонтали.
+- Исправлена работа системных кнопок окна и возврат из полноэкранного режима.
 
-- Черновик рейса сохраняется при добавлении недостающего аэропорта.
-- Запись времени этапа и смена статуса стали отдельными понятными действиями.
-- Ошибочное завершение рейса можно отменить с восстановлением предыдущего состояния.
-- Перед заменой облачной или локальной копии показываются различия и запрашивается подтверждение.
+### English
 
-## v0.5.3
+#### What changed since 0.5.0
 
-- Восстановлен плавный анимированный фон загрузки и переход к приложению.
-- Подсказки обучения больше не перекрывают выделенные элементы и точнее следуют их границам при изменении окна.
-- Достижения расположены в одну горизонтальную ленту с прокруткой.
-
-## v0.5.2
-
-- В карточке рейса выровнены время, города и названия аэропортов. Убраны лишние отступы.
-- Карточки главного экрана используют единое оформление во всех цветовых темах.
-- Плановое время зачёркивается при показе изменённого фактического или расчётного времени.
-- Плашки перехода на следующие сутки выровнены по центру времени во всех разделах.
-
-## v0.5.1
-
-- Все статусы рейсов в журнале получили плавную цветовую подсветку от левого края.
-- Время этапов подготовки можно вводить в UTC и местном времени аэропорта с автоматическим пересчётом.
-- В добавлении рейса местное время теперь расположено перед UTC.
-- Убраны лишние рамки фокуса и выделение текста интерфейса. Работа с полями и клавиатурой сохранена.
-- Обновлены оформление флота и иконки достижений.
-- Карты во всех разделах стали тёмными.
-- Аэропортам можно назначить первый или второй уровень хаба. Хабы показываются первыми и синхронизируются между компьютерами.
-- Добавлены отдельные команды «Очистить журнал» и «Очистить аэропорты» с предупреждением и подтверждением.
-- Очистка сохраняет профиль и настройки, а названия аэропортов в старых рейсах остаются доступны.
+- Added aviation weather with forecasts and original reports.
+- The last available weather is saved for offline viewing.
+- Updated Home, the flight card, the fleet, and achievement icons.
+- Changed scheduled times are crossed out. Date changes are marked separately.
+- Actual flight times and preparation times can be entered in UTC or local time.
+- Logging a preparation time and changing the flight status are separate actions.
+- An accidental completion can be undone.
+- Added automatic loads, aircraft specifications, and weight estimates.
+- The route can be cleared while keeping the other steps.
+- A return flight can be added after saving.
+- Flight drafts are kept while adding a missing airport.
+- Changes are shown for confirmation before replacing a local or cloud logbook.
+- Maps are darker. Hub designations sync between computers.
+- Flights and airports can be cleared separately while preserving the profile.
+- Names of deleted airports remain visible in past flights.
+- Improved startup, the tutorial, and keyboard navigation.
+- Achievements scroll horizontally.
+- Fixed the window controls and restoration after full screen.
 
 ## v0.5.0
 
@@ -138,6 +115,22 @@
 - Улучшены синхронизация при смене аккаунта и сравнение локального и облачного журналов.
 - В профиле можно изменить имя и выйти из аккаунта. Сброс журнала и проверка обновлений доступны в настройках.
 - Исправлены полноэкранный режим Windows, возврат рейса в запланированные и расчёт фактической продолжительности полёта.
+
+### English
+
+- Updated Home and the flight card.
+- All sections and update dialogs follow the selected theme.
+- Home shows the active, next scheduled, or last completed flight, including diversions.
+- Flight editing covers actual flight and preparation times in UTC and local time.
+- Estimated arrival appears after takeoff and actual arrival after landing. Date changes are marked.
+- Removed go-around counts and references.
+- Updates are checked at startup and every 30 minutes.
+- Flight creation has route, load, and review steps. You can add a return flight immediately.
+- Added cabin diagrams and cabin class loads for the A321, A350, and Boeing 777.
+- Added a profile flight map, an interactive airport map, and airport settings pages.
+- Improved account switching and local and cloud logbook comparison.
+- Edit your name or sign out in the profile. Clear the logbook or check for updates in settings.
+- Fixed Windows full screen, returning a flight to scheduled, and actual flight duration.
 
 ## v0.4.0
 

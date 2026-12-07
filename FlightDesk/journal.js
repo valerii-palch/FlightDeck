@@ -167,7 +167,7 @@ function boardRow(f, kind, date, groupDate) {
   const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
   const clock=stamp=>Number.isFinite(stamp)?formatTime(stamp,date):'—';
   return '<span class="board-time">'+(changed?'<del>'+clock(planned)+'</del>':'')+
-   '<strong>'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
+   '<strong class="'+actualTimeTone(planned,actual,estimated)+'">'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
  };
  const actualArrival=t.actualArrival;
  const estimated=!Number.isFinite(actualArrival)&&Number.isFinite(t.estimatedArrival);

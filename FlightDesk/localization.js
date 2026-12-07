@@ -1,4 +1,7 @@
 const english = {
+ "Время UTC": "Time (UTC)",
+ "Дата (Local)": "Date (Local)",
+ "Время (Local)": "Time (Local)",
  "Текущий рейс": "Current flight",
  "Погода": "Weather",
  "Подробнее": "Details",

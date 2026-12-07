@@ -307,7 +307,7 @@ async function testApplication() {
     const order=await page.locator('#editForm input').evaluateAll(inputs=>inputs.map(i=>i.name));
     assert.ok(order.indexOf('date')<order.indexOf('std'));
     assert.ok(order.indexOf('std')<order.indexOf('localDeparture'));
-    await page.locator('#dialog [data-action=close]').first().click();
+    await page.locator('#main [data-action=cancel-planner]').click();
     await page.locator('[data-action=settings]').click();
     assert.equal(await page.locator('#settingsTitle').evaluate(el=>getComputedStyle(el).outlineStyle),'none');
     await page.keyboard.press('Tab');
@@ -468,7 +468,7 @@ async function testApplication() {
       form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);
     });
     const closed = app.waitForEvent('close', { timeout: 10000 });
-    await page.evaluate(()=>byId('dialog').close());
+    await page.evaluate(()=>closeFlightPlanner());
     await page.locator('[data-window-action=close]').click();
     await closed;
     app = await electron.launch({cwd:windows,executablePath:process.env.FLIGHTDECK_TEST_EXE||requireWindows('electron'),args:[...(process.env.FLIGHTDECK_TEST_EXE?[]:['.']),'--user-data-dir='+profile],timeout:30000});

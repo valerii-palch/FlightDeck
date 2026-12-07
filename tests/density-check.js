@@ -47,7 +47,7 @@ async function densityView(name) {
   if(name!=='planner')form().restorePlanningStep(name==='actual'?1:name==='review'?3:2);
  }
  else if(name==='edit')editFlight(densityFlight);
- else if(name==='draft'){planner();savePlannerDraft(form());byId('dialog').close();requestNewFlight();}
+ else if(name==='draft'){planner();savePlannerDraft(form());closeFlightPlanner();requestNewFlight();}
  else if(name==='stage'||name==='fuel'){page='center';render();editStage(name==='fuel'?'fuel':'bags');}
  else if(name==='stand')manualStand(densityFlight,'dep');
  else if(name==='diversion')editFlight(densityFlight,true);

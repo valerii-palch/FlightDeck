@@ -540,8 +540,10 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("tests/ui-artifacts")
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try png.write(to: folder.appendingPathComponent(name + ".png"))
-                if name.hasPrefix("mac-flight-updates-") || name == "mac-intro-failure" || ["density-0-home", "density-1-home", "density-1-loading-b777", "density-0-planner"].contains(name) {
-                    let size = NSSize(width: 720, height: 720 * image.size.height / image.size.width)
+                let releasePreview = ["density-0-home", "density-0-journal", "density-0-actual", "density-0-fleet"].contains(name)
+                if releasePreview || name.hasPrefix("mac-flight-updates-") || name == "mac-intro-failure" || ["density-1-home", "density-1-loading-b777", "density-0-planner"].contains(name) {
+                    let width: CGFloat = releasePreview ? 1200 : 720
+                    let size = NSSize(width: width, height: width * image.size.height / image.size.width)
                     let preview = NSImage(size: size)
                     preview.lockFocus()
                     image.draw(in: NSRect(origin: .zero, size: size))
@@ -697,7 +699,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           airportCard.requestSubmit();
           check(airport('TEST').version === '1.3' && airport('TEST').hubLevel===1, 'airport details and hub persisted');
           document.querySelector('[data-action=new]').click();
-          check(document.querySelector('dialog[data-layout=flight] .flight-editor-footer button[type=submit]'), 'flight editor');
+          check(document.querySelector('#main[data-page=planner] .flight-editor-footer button[type=submit]'), 'flight editor page');
           const editor = byId('editForm');
           check(editor.elements.atd.disabled && editor.elements.ataDate.disabled && !editor.elements.note, 'scheduled flight skips actual times and note');
           const routeHeader=editor.querySelector('.planner-route-header');
@@ -736,8 +738,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           const bounds = calendar.getBoundingClientRect();
           check(calendar.open && bounds.width > 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight, 'calendar fits viewport above form');
           calendar.lastElementChild.click();
-          check(!calendar.isConnected && byId('dialog').open && editor.elements.date.value===displayDate(dateUTC()), 'Today selects the current date and leaves the editor open');
-          document.querySelector('#dialog').close();
+          check(!calendar.isConnected && editor.isConnected && editor.elements.date.value===displayDate(dateUTC()), 'Today selects the current date and leaves the editor open');
+          closeFlightPlanner();
           const diversion = {id:'diversion-test',number:'TEST',tail:fleet[0].tail,dep:'UUEE',arr:'USPP',diversionAirport:'USSS',
             status:'Уход на запасной',date:'2026-11-20',std:'21:00',sta:'23:55',atd:'21:15',ata:'23:40'};
           data.flights.push(diversion);

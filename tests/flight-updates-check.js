@@ -45,6 +45,7 @@ async function verifyFlightUpdates(language='ru'){
  if(previousTheme===null)localStorage.removeItem('flightdeck.theme');else localStorage.setItem('flightdeck.theme',previousTheme);
  daylightPreference=previousPreference;updateDaylight();byId('dialog').close();await wait(30);
  page='home';render();editFlight();let form=byId('editForm');
+ check(form.closest('#main[data-page="planner"]')&&!byId('dialog').open,'new flight opens as a page');
  check(document.querySelectorAll('#plannerWeather [data-weather-placeholder]').length===2,'both empty route weather slots remain visible');
  const reservedHeight=byId('plannerWeather').getBoundingClientRect().height;fill(form);
  check(Math.abs(byId('plannerWeather').getBoundingClientRect().height-reservedHeight)<2,'weather slots do not resize when selecting airports');
@@ -59,6 +60,12 @@ async function verifyFlightUpdates(language='ru'){
 
  set(form,'status','Выполнен');byId('plannerNext').click();
  check(step()==='planner-actual','completed status exposes actual timing step after route');
+ check(form.elements.atd.value==='23:30'&&form.elements.ataDate.value==='01.01.2027'&&form.elements.ata.value==='01:00','actual times default to their scheduled UTC dates');
+ check(form.elements.stage_board.value==='23:00'&&form.elements.stage_close.value==='23:20','boarding defaults to plan, closing to 20 minutes later');
+ set(form,'stage_board','23:50');
+ check(form.elements.stage_close.value==='00:10'&&form.elements.stage_closeDate.value==='01.01.2027','boarding defaults roll into the next day');
+ set(form,'stage_close','00:14');set(form,'stage_board','23:51');
+ check(form.elements.stage_close.value==='00:14','manual closure survives board time edits');
  for(const [key,value]of Object.entries({atdLocalDate:'01.01.2027',atdLocal:'02:45',ataLocalDate:'01.01.2027',ataLocal:'06:20',stage_fuelLocalDate:'01.01.2027',stage_fuelLocal:'02:00'}))set(form,key,value);
  check(form.elements.atd.value==='23:45'&&form.elements.atdDate.value==='31.12.2026','actual local departure converts to UTC previous day');
  check(form.elements.ata.value==='01:20'&&form.elements.ataDate.value==='01.01.2027','actual local arrival UTC date');
@@ -88,6 +95,8 @@ async function verifyFlightUpdates(language='ru'){
  const completed=data.flights[0];
  check(completed.std==='23:30'&&completed.sta==='01:00'&&completed.atd==='23:45'&&completed.ata==='01:20'&&completed.actualMinutes===95,'schedule and actual times are stored separately');
  check(completed.stages.fuel==='2026-12-31T23:00:00Z','other timing stored as UTC ISO');
+ check(completed.stages.board==='2026-12-31T23:51:00Z'&&completed.stages.close==='2027-01-01T00:14:00Z'&&completed.stages.bags==='2026-12-31T22:55:00Z','all four preparation events use the existing journal format');
+ check(['23:45','01:20','23:00','22:55','23:51','00:14'].every(time=>byId('main').textContent.includes(time)),'reopened flight center shows all six events');
  check(!Object.keys(completed).some(k=>k.endsWith('Local')||k.startsWith('stage_')),'helper form fields not stored');
  const scheduleBefore=JSON.stringify([completed.std,completed.sta,completed.pax,completed.baggageKg,completed.cargoKg,completed.status]);
  check(aircraftWeights(aircraftFor(completed.tail),completed).takeoffKg===null&&aircraftWeights(aircraftFor(completed.tail),completed).landingKg===null,'missing fuel is unknown');
@@ -120,7 +129,7 @@ async function verifyFlightUpdates(language='ru'){
  const count=data.flights.length;byId('plannerClear').click();
  check(step()==='planner-route'&&form.elements.dep.value===''&&form.elements.std.value===''&&byId('scheduledDuration').textContent==='—','clear only route and route calculations');
  check(form.elements.pax.value==='20'&&form.elements.baggageKg.value==='333'&&form.elements.cargoKg.value==='44'&&data.flights.length===count,'clear retains other steps and saved flights');
- savePlannerDraft(form);const draft=cloneEditing(data.flightDraft);byId('dialog').close();await wait(40);
+ savePlannerDraft(form);closeFlightPlanner();const draft=cloneEditing(data.flightDraft);await wait(40);
  data.flightDraft=JSON.parse(JSON.stringify(draft));requestNewFlight();check(!!byId('resumeFlightDraft')&&!!byId('newFlightDraft'),'reopening offers continue or new');
  byId('dialog').close();await wait(20);check(JSON.stringify(data.flightDraft)===JSON.stringify(draft),'cancel keeps saved draft');
  requestNewFlight();byId('resumeFlightDraft').click();form=byId('editForm');
@@ -130,8 +139,8 @@ async function verifyFlightUpdates(language='ru'){
  set(form,'pax','30');check(Number(form.elements.baggageKg.value)>=300&&Number(form.elements.baggageKg.value)<=690,'manual passenger change recalculates dependent load');
  set(form,'baggageKg','11548');set(form,'cargoKg','1');check(byId('plannerWeights').querySelector('[role=alert]'),'overweight produces warning');
  byId('plannerNext').click();byId('plannerSave').click();check(data.flights.length===count,'overweight cannot be committed');
- byId('dialog').close();await wait(40);
- requestNewFlight();byId('newFlightDraft').click();check(!data.flightDraft&&byId('editForm').elements.dep.value==='','new choice clears only the draft after confirmation');byId('dialog').close();await wait(30);delete data.flightDraft;
+ closeFlightPlanner();await wait(40);
+ requestNewFlight();byId('newFlightDraft').click();check(!data.flightDraft&&byId('editForm').elements.dep.value==='','new choice clears only the draft after confirmation');closeFlightPlanner();await wait(30);delete data.flightDraft;
  const undo=JSON.stringify(data.completionUndo);
  data.flightDraft={...draft,lastEditedAt:Date.now()-plannerDraftLifetime-1000};
  window.dispatchEvent(new Event('focus'));
@@ -144,7 +153,7 @@ async function verifyFlightUpdates(language='ru'){
  check(!discardExpiredPlannerDraft(changed+plannerDraftLifetime),'open draft is not discarded');
  set(form,'number','1042');form.restorePlanningStep(0);savePlannerDraft(form);
  check(data.flightDraft.lastEditedAt===changed,'no-op input, step and save preserve expiry');
- byId('dialog').close();await wait(30);
+ closeFlightPlanner();await wait(30);
  data.flightDraft=JSON.parse(JSON.stringify(data.flightDraft));
  check(!discardExpiredPlannerDraft(changed+plannerDraftLifetime-1)&&discardExpiredPlannerDraft(changed+plannerDraftLifetime),'serialized draft expires at the exact 12-hour boundary');
  data.flightDraft={...draft};delete data.flightDraft.lastEditedAt;
@@ -241,7 +250,15 @@ async function verifyFlightUpdates(language='ru'){
  airportButton.click();
  document.querySelector('.airport-back').click();
  check(page==='airports'&&byId('airportSearch').value==='UUEE'&&document.activeElement?.dataset.airportCard==='UUEE','airport back restores catalog search and focus');
- window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));byId('dialog').close();requestNewFlight();}else if(view==='planner'){editFlight(null,false,{});fill(byId('editForm'));}else if(view.startsWith('loading')){editFlight(null,false,{});fill(byId('editForm'));const a=fleet[view==='loading-a350'?1:view==='loading-b777'?2:0];set(byId('editForm'),'tail',a.tail);byId('plannerNext').click();}else if(view==='profile'){page='pilot';render();document.querySelector('.profile-stat-grid').closest('.grid').scrollIntoView({block:'start'});}else if(view==='catalog'){page='airports';render();document.querySelector('.airport-grid').scrollIntoView({block:'start'});}else if(view.startsWith('fleet')){detailTail=fleet[view==='fleet-a350'?1:view==='fleet-b777'?2:0].tail;page='aircraft';render();document.querySelector('.aircraft-overview').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
- window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();({query,airportFilter,regionFilter,airportCountryFilter,airportListPage}=snapshot);data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
+ offerReturnFlight(completed);byId('confirmReturnFlight').click();
+ form=byId('editForm');set(form,'sta','04:00');byId('plannerNext').click();byId('plannerNext').click();
+ const flightsBeforeReturn=data.flights.length;
+ set(form,'cargoKg','999999');byId('plannerSave').click();
+ check(data.flights.length===flightsBeforeReturn,'invalid return flight does not create a record');
+ set(form,'pax','20');set(form,'baggageKg','160');set(form,'cargoKg','20');byId('plannerNext').click();byId('plannerSave').click();
+ check(data.flights.length===flightsBeforeReturn+1&&!byId('confirmReturnFlight')&&page==='center','successful return saves once without a new prompt');
+ check(!Object.hasOwn(data.flights.at(-1),'returnFlight'),'return origin remains out of the journal');
+ window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();closeFlightPlanner();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));closeFlightPlanner();requestNewFlight();}else if(view==='planner'){editFlight(null,false,{});fill(byId('editForm'));}else if(view.startsWith('loading')){editFlight(null,false,{});fill(byId('editForm'));const a=fleet[view==='loading-a350'?1:view==='loading-b777'?2:0];set(byId('editForm'),'tail',a.tail);byId('plannerNext').click();}else if(view==='profile'){page='pilot';render();document.querySelector('.profile-stat-grid').closest('.grid').scrollIntoView({block:'start'});}else if(view==='catalog'){page='airports';render();document.querySelector('.airport-grid').scrollIntoView({block:'start'});}else if(view.startsWith('fleet')){detailTail=fleet[view==='fleet-a350'?1:view==='fleet-b777'?2:0].tail;page='aircraft';render();document.querySelector('.aircraft-overview').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
+ window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();closeFlightPlanner();({query,airportFilter,regionFilter,airportCountryFilter,airportListPage}=snapshot);data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
  return 'PASS: localized releases, manual and automatic themes, home links, draft expiration, passenger milestones, flight actions, flight workflow and detailed METAR/TAF ('+language+')';
 }

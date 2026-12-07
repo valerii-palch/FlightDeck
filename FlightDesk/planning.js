@@ -513,7 +513,6 @@ function bindPlanningSteps(form){
   if(!final)navigateTo(step+1);
  },true);
  const timer=setInterval(()=>{if(!form.isConnected)clearInterval(timer);else updateClocks();},1000);
- byId('dialog').addEventListener('close',()=>clearInterval(timer),{once:true});
  form.restorePlanningStep=index=>{for(const key of Object.keys(pending))pending[key]=true;syncActualStep();const target=Math.max(0,Math.min(steps.length-1,Number(index)||0));openStep(target===actualIndex&&fields.status.value!=='Выполнен'?target+1:target,false,false);form.syncCompletedTimes?.();};
  openStep(0);
 }
@@ -743,33 +742,54 @@ function offerReturnFlight(result){
  openDialog('<h2>'+tr('Хотите добавить обратный рейс?')+'</h2><div class="controls"><button type="button" id="confirmReturnFlight" class="primary">'+tr('Добавить обратный рейс')+'</button><button type="button" data-action="close">'+tr('Нет')+'</button></div>');
  byId('confirmReturnFlight').onclick=()=>{
   const departure=new Date(times.scheduledArrival+60*minute).toISOString();
-  editFlight(null,false,{dep:result.arr,arr:result.dep,tail:result.tail,type:result.type,flightCode:result.flightCode,airline:result.airline,number:nextFlightNumber(result.number).split(' ').at(-1),date:departure.slice(0,10),std:departure.slice(11,16)});
+  editFlight(null,false,{returnFlight:true,dep:result.arr,arr:result.dep,tail:result.tail,type:result.type,flightCode:result.flightCode,airline:result.airline,number:nextFlightNumber(result.number).split(' ').at(-1),date:departure.slice(0,10),std:departure.slice(11,16)});
  };
 }
 function bindCompletedFlightTimes(form){
  const fields=form.elements;
- const pairs=[...form.querySelectorAll('[data-actual-pair]')];
+ const keys=[...form.querySelectorAll('[data-actual-pair]')].map(pair=>pair.dataset.actualPair);
+ let edited=new Set();
+ form.completedTimeEdits=()=>[...edited];
+ form.restoreCompletedTimeEdits=(saved,legacyFields)=>{
+  const legacy=name=>legacyFields.find(field=>field.name===name)?.value;
+  edited=new Set(keys.filter(key=>Array.isArray(saved)?saved.includes(key):legacy(key)||legacy(key+'Local')));
+ };
  const read=name=>fields[name].matches('[data-flight-date]')?parseDisplayDate(fields[name].value.trim()):parseFlightTime(fields[name].value);
+ const moment=key=>clockOn(read(key+'Date'),read(key));
+ const writeUTC=(key,stamp)=>{
+  const iso=Number.isFinite(stamp)?new Date(stamp).toISOString():'';
+  fields[key+'Date'].value=displayDate(iso.slice(0,10));
+  fields[key].value=iso.slice(11,16);
+ };
  const sync=event=>{
   if(fields.status.value!=='Выполнен')return;
   const name=event?.target?.name;
-  for(const pair of pairs){
-   const key=pair.dataset.actualPair,code=resolveAirportInput(fields[key==='ata'?'arr':'dep'].value);
+  const touched=keys.find(key=>[key,key+'Date',key+'Local',key+'LocalDate'].includes(name));
+  if(touched)edited.add(touched);
+  const schedule=flightTimes({date:read('date'),std:read('std'),sta:read('sta'),staDate:read('staDate')});
+  const planned={atd:schedule.scheduledDeparture,ata:schedule.scheduledArrival};
+  for(const [key,,offset] of stages)
+   planned['stage_'+key]=planned.atd-preparationOffset({tail:fields.tail.value},key,offset)*minute;
+  for(const key of keys){
+   const code=resolveAirportInput(fields[key==='ata'?'arr':'dep'].value);
    const valid=validAirportTimezone(airportInfo(code)?.timezone);
    const date=fields[key+'Date'],time=fields[key],localDate=fields[key+'LocalDate'],localTime=fields[key+'Local'];
    date.disabled=time.disabled=false;localDate.disabled=localTime.disabled=!valid;
-   date.required=['atd','ata'].includes(key)||!!time.value;
+   if(!edited.has(key))writeUTC(key,key==='stage_close'?moment('stage_board')+20*minute:planned[key]);
    if(name===key+'Local'||name===key+'LocalDate'){
     localTime.setCustomValidity('');
-    if(!localTime.value){time.value='';continue;}
-    const stamp=localToUTC(code,read(key+'LocalDate'),read(key+'Local'),clockOn(read(key+'Date'),read(key)))[0];
-    if(!Number.isFinite(stamp)){localTime.setCustomValidity(tr('Не удалось определить время. Проверь дату и часовой пояс.'));continue;}
-    const iso=new Date(stamp).toISOString();date.value=displayDate(iso.slice(0,10));time.value=iso.slice(11,16);
-   }else if(!name||['dep','arr','status',key,key+'Date'].includes(name)){
-    const shown=airportLocalStamp(code,clockOn(read(key+'Date'),read(key)));
+    if(!localTime.value)time.value='';
+    else {
+     const stamp=localToUTC(code,read(key+'LocalDate'),read(key+'Local'),moment(key))[0];
+     if(Number.isFinite(stamp))writeUTC(key,stamp);
+     else localTime.setCustomValidity(tr('Не удалось определить время. Проверь дату и часовой пояс.'));
+    }
+   }else if(!name||!edited.has(key)||['dep','arr','status',key,key+'Date'].includes(name)){
+    const shown=airportLocalStamp(code,moment(key));
     localDate.value=shown?displayDate(shown.slice(0,10)):'';localTime.value=shown.slice(11);localTime.setCustomValidity('');
    }
+   date.required=['atd','ata'].includes(key)||!!time.value;
   }
  };
- form.addEventListener('input',sync);form.addEventListener('change',sync);form.syncCompletedTimes=sync;
+ form.addEventListener('input',sync);form.addEventListener('change',sync);form.syncCompletedTimes=sync;sync();
 }

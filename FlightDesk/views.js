@@ -178,11 +178,14 @@ function advanceStage(key){
 }
 const aircraftImage = a => '<div class="aircraft-art '+a.short.toLowerCase()+'" role="img" aria-label="'+tr('Иллюстрация')+' '+a.type+` ${tr("в ливрее Аэрофлота")}"></div>`;
 const metric = (label,value) => '<div class="metric"><small>'+label+'</small><strong>'+value+'</strong></div>';
+function actualTimeTone(planned,actual,estimated=false){
+ return estimated||!Number.isFinite(planned)||!Number.isFinite(actual)?'':actual>planned?'late':'good';
+}
 function flightTimeStack(planned,actual,date,utc=false,estimated=false,showEstimate=true) {
  const label=value=>utc?stampLabel(value,date):Number.isFinite(value)?formatTime(value,date):'—';
  const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
  return '<span class="flight-time-stack">'+(changed?'<del>'+label(planned)+'</del>':'')+
-  '<strong class="time '+(Number.isFinite(actual)?actual>planned?'late':'good':'')+'">'+label(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated&&showEstimate?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
+  '<strong class="time '+actualTimeTone(planned,actual,estimated)+'">'+label(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated&&showEstimate?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
 }
 function flightSummaryFacts(f,details=false) {
  const model=aircraftFor(f.tail),passengers=recordedPassengerCount(f);
@@ -199,7 +202,7 @@ function flightSummaryHeading(f,title,link=false) {
  const number=flightNumber(f);
  return `<header class="flight-summary-heading">
   <div class="dashboard-card-heading"><h2>${title}</h2><time class="muted" datetime="${esc(f.date)}">${displayDate(f.date)||'—'}</time></div>
-  <div class="flight-summary-identity"><p class="flight-summary-number">${link?`<button type="button" class="dashboard-link flight-open" data-flight="${esc(f.id)}" aria-label="${tr('Открыть данные рейса')} · ${number}">${number}</button>`:number}</p><div class="flight-summary-badges">${statusBadge(f)}${delayBadge(f)}</div></div>
+  <div class="flight-summary-identity"><p class="flight-summary-number">${link?`<button type="button" class="dashboard-link flight-open" data-flight="${esc(f.id)}" aria-label="${tr('Открыть данные рейса')} · ${number}"><span>${number}</span></button>`:`<span>${number}</span>`}</p><div class="flight-summary-badges">${statusBadge(f)}${delayBadge(f)}</div></div>
  </header>`;
 }
 function home() {
@@ -291,6 +294,11 @@ function routeLocalTime(code,stamp,date,arriving) {
  const time=formatTime(wall,date);
  return arriving?time+' · '+gmt:gmt+' · '+time;
 }
+function routeAirportName(code){
+ const name=airportName(code)||'—';
+ const parts=appLanguage()==='ru'&&/^(.+?)\s+(имени\s+.+)$/iu.exec(name);
+ return `<small class="route-airport-name" title="${esc(name)}">${parts?esc(parts[1])+'<br><span>'+esc(parts[2])+'</span>':esc(name)}</small>`;
+}
 function flightRouteSummary(f) {
  const leg=displayRouteLeg(f),times=flightTimes(leg),historical=flown(f)||f.status==='Отменен';
  const estimated=!Number.isFinite(times.actualArrival)&&Number.isFinite(times.estimatedArrival);
@@ -307,7 +315,7 @@ function flightRouteSummary(f) {
    ${flightTimeStack(planned,actual,leg.date,false,estimated,false)}
    <small class="route-local" aria-label="${tr('Местное время')}" title="${tr('Местное время')}">${routeLocalTime(code,stamp,leg.date,arriving)}</small>
    <span class="route-city">${esc(airportCity(code)||'—')}</span><span class="code">${codes}</span>
-   <small class="route-airport-name">${esc(airportName(code)||'—')}</small></div>`;
+   ${routeAirportName(code)}</div>`;
  };
  const progress=routeProgress(f),elapsed=routeDisplayDuration(f),stop=isDiversion(f)&&alternate(f);
  const rail=`<div class="route-rail">
