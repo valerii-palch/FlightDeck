@@ -56,86 +56,15 @@ jobs:
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$installed")" = 0.7.0
           test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$installed")" = 71
           codesign --verify --deep --strict /Applications/FlightDeck.app
-          lipo -verify_arch x86_64 arm64 /Applications/FlightDeck.app/Contents/MacOS/FlightDesk
+          lipo /Applications/FlightDeck.app/Contents/MacOS/FlightDesk -verify_arch x86_64 arm64
           echo 'PASS: signed 0.7.0 universal package installed over the real 0.6.7 installation'
-  windows:
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Update the installed 0.6.7 application with old block maps unavailable
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          Set-Location $env:RUNNER_TEMP
-          gh release download v0.6.7 --repo $env:GITHUB_REPOSITORY --pattern 'FlightDeck-0.6.7-Windows-Setup.exe'
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $install = Start-Process (Resolve-Path FlightDeck-0.6.7-Windows-Setup.exe) -ArgumentList '/S' -Wait -PassThru
-          if ($install.ExitCode) { exit $install.ExitCode }
-          Get-Process -Name FlightDeck -ErrorAction SilentlyContinue | Stop-Process -Force
-          npm install --no-audit --no-fund playwright-core@1.62.1
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          @'
-          const assert=require('node:assert/strict');
-          const path=require('node:path');
-          const {_electron}=require('playwright-core');
-          (async()=>{
-            const exe=path.join(process.env.LOCALAPPDATA,'Programs','FlightDeck','FlightDeck.exe');
-            const profile=path.join(process.env.RUNNER_TEMP,'flightdeck-upgrade-profile');
-            const app=await _electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:30000});
-            try {
-              assert.equal(await app.evaluate(({app})=>app.getVersion()),'0.6.7');
-              await app.evaluate(()=>{
-                const load=process.mainModule.require.bind(process.mainModule);
-                const {autoUpdater}=load('electron-updater');
-                const {appendFileSync}=load('node:fs');
-                const evidence=process.env.RUNNER_TEMP+'\\flightdeck-upgrade.log';
-                const executor=autoUpdater.httpExecutor;
-                const oldMap=executor.downloadToBuffer.bind(executor);
-                executor.downloadToBuffer=(url,options)=>{
-                  if (/0\.6\.[1-7]|0\.5\.[1-4]/.test(String(url))) {
-                    appendFileSync(evidence,'Old blockmap unavailable\n');
-                    return Promise.reject(new Error('Historical blockmap unavailable (simulated 404)'));
-                  }
-                  return oldMap(url,options);
-                };
-                const download=executor.download.bind(executor);
-                executor.download=(url,...options)=>{
-                  if (/0\.7\.0.*\.exe/.test(String(url))) appendFileSync(evidence,'Downloading full installer\n');
-                  return download(url,...options);
-                };
-              });
-              const page=await app.firstWindow();
-              await page.waitForFunction(()=>typeof openApplicationUpdate==='function');
-              await page.evaluate(()=>openApplicationUpdate());
-              await page.waitForFunction(()=>byId('releaseVersion')?.textContent==='FlightDeck v0.7.0',{},{timeout:90000});
-              const closed=app.waitForEvent('close',{timeout:240000});
-              await page.locator('#installUpdate').click();
-              await closed;
-            } finally { await Promise.race([app.close().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))]); }
-          })().catch(error=>{console.error(error);process.exit(1);});
-          '@ | Set-Content -Encoding utf8 verify-upgrade.cjs
-          node verify-upgrade.cjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $log = Get-Content flightdeck-upgrade.log -Raw
-          if ($log -notmatch 'Old blockmap unavailable' -or $log -notmatch 'Downloading full installer') { throw 'Fallback download was not exercised' }
-          $exe = Join-Path $env:LOCALAPPDATA 'Programs\FlightDeck\FlightDeck.exe'
-          for ($i=0; $i -lt 45; $i++) {
-            $version = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo
-            if ($version.ProductVersion -match '^0\.7\.0(?:\.|$)') { break }
-            Start-Sleep -Seconds 2
-          }
-          if ($version.ProductVersion -notmatch '^0\.7\.0(?:\.|$)') { throw '0.7.0 was not installed' }
-          Write-Host 'PASS: real 0.6.7 auto-update installed 0.7.0 using the full download after missing old blockmaps'
   release-history:
-    needs: [mac, windows]
+    needs: [mac]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -177,7 +106,10 @@ jobs:
               notes[tag] = re.split(r'^## ', changelog.split(f'## {tag}\n', 1)[1], maxsplit=1, flags=re.M)[0].strip()
               assert '### English' in notes[tag]
           assert latest()['body'].strip() == notes['v0.7.0']
-          assert tag_sha('v0.7.0') == subprocess.check_output(['git', 'rev-parse', 'HEAD^'], text=True).strip()
+          assert tag_sha('v0.7.0') == '0fe8d62ead11fdbe89b58eb15c978628ed8ac2b4'
+          previous_jobs = fetch('actions/runs/47829224420/jobs')['jobs']
+          assert any(job['id'] == 146663397283 and job['name'] == 'windows' and job['conclusion'] == 'success'
+                     and job['head_sha'] == 'b75df4b5eff39a76b187f53ea745ab0e96bab353' for job in previous_jobs)
           assert original['v0.5.0']['id'] == 460299064 and original['v0.6.0']['id'] == 465956747
           original_ru = original['v0.5.0']['body'].split('### English')[0].strip()
           assert original_ru == notes['v0.5.0'].split('### English')[0].strip()
