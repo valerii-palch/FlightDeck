@@ -2509,6 +2509,7 @@ body dialog[data-layout="flight-weather"] { width:min(744px,calc(100vw - 24px));
 @media (max-width:1100px), (max-height:740px) {
  main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,2.16fr) minmax(177px,1fr); }
  main[data-page="home"] .dashboard-grid > .flight-summary { gap:7px; padding:9px; }
+ main[data-page="home"] .dashboard-secondary .dashboard-card { padding:8px; }
  #main[data-page="home"] .flight-summary .flight-summary-number { font-size:clamp(25px,6cqi,35px); }
  .flight-summary-heading { gap:4px; }
  .route-weather-grid { padding-block:4px; }

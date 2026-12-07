@@ -489,6 +489,9 @@ async function reviewDesktopDensity(app,page) {
     const densityWindow=await app.browserWindow(page);
     for(const [width,height,language] of [[1500,900,'ru'],[960,700,'en'],[800,600,'en']]) {
       await densityWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
+      const effective=await page.evaluate(()=>[innerWidth,innerHeight]);
+      if(effective[0]!==width||effective[1]!==height)await page.setViewportSize({width,height});
+      assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight]),[width,height]);
       await page.evaluate(language=>prepareDensityReview(language),language);
       const views=await page.evaluate(small=>small?['home','center','flight-weather','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);
       for(const view of views) {
