@@ -1,6 +1,9 @@
 // Device-only editing state. Neither drafts nor completion undo enter cloudSnapshot().
 const editingOwner=()=>cloudSession?.user.id||'';
 const cloneEditing=value=>JSON.parse(JSON.stringify(value));
+const plannerDraftLifetime=12*60*60*1000;
+const plannerDraftEdits=new WeakMap();
+let plannerAirportOwner='';
 function plannerDraft(form){
  return {plannerVersion:2,owner:editingOwner(),fields:[...form.elements].filter(e=>e.name&&e.matches('input,select,textarea')).map(e=>({name:e.name,value:e.value,checked:e.checked})),
   step:Number(form.dataset.planningStep)||0,manualArrival:form.routeDraftState?.(),scroll:form.querySelector('.flight-editor-body')?.scrollTop||0,
@@ -8,7 +11,18 @@ function plannerDraft(form){
 }
 function savePlannerDraft(form){
  if(form.dataset.plannerCommitted||!editingOwner()||form.dataset.owner!==editingOwner())return;
- data.flightDraft=plannerDraft(form);save(false);
+ const draft=plannerDraft(form),edit=plannerDraftEdits.get(form);
+ if(edit?.lastEditedAt!==undefined)draft.lastEditedAt=edit.lastEditedAt;
+ if(!cloudSame(draft,data.flightDraft)){data.flightDraft=draft;save(false);}
+}
+function discardExpiredPlannerDraft(now=Date.now()){
+ const draft=data.flightDraft,owner=editingOwner(),edited=draft?.lastEditedAt;
+ if(!owner||draft?.owner!==owner||!Number.isFinite(edited)||edited<=0||now-edited<plannerDraftLifetime)return false;
+ const editor=byId('editForm');
+ if(plannerAirportOwner===owner||byId('dialog').open&&editor?.matches('[data-planning]')&&editor.dataset.owner===owner)return false;
+ delete data.flightDraft;
+ save(false);
+ return true;
 }
 function restorePlannerDraft(form,draft){
  if(!draft||draft.owner!==editingOwner()||!Array.isArray(draft.fields))return;
@@ -26,23 +40,42 @@ function restorePlannerDraft(form,draft){
 function bindPlannerDraft(form,resume){
  form.dataset.owner=editingOwner();
  restorePlannerDraft(form,resume);
- let timer;
- const schedule=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(form.isConnected)savePlannerDraft(form);},200);};
+ const contents=()=>{const {fields,manualArrival}=plannerDraft(form);return JSON.stringify([fields,manualArrival]);};
+ const edit={value:contents(),lastEditedAt:resume?.lastEditedAt};
+ plannerDraftEdits.set(form,edit);
+ let timer,dirty=false;
+ const flush=()=>{clearTimeout(timer);if(form.isConnected&&(dirty||resume))savePlannerDraft(form);};
+ const schedule=()=>{
+  const value=contents();
+  if(value===edit.value)return;
+  edit.value=value;
+  edit.lastEditedAt=Date.now();
+  dirty=true;
+  clearTimeout(timer);
+  timer=setTimeout(flush,200);
+ };
  form.addEventListener('input',schedule);form.addEventListener('change',schedule);
- form.addEventListener('plannerstepchange',()=>{clearTimeout(timer);savePlannerDraft(form);});
- const flush=()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);};
+ form.addEventListener('plannerstepchange',()=>{edit.value=contents();flush();});
  window.addEventListener('pagehide',flush);window.addEventListener('beforeunload',flush);
- byId('dialog').addEventListener('close',()=>{window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);},{once:true});
- byId('dialog').addEventListener('close',()=>{clearTimeout(timer);if(form.isConnected)savePlannerDraft(form);},{once:true});
+ byId('dialog').addEventListener('close',()=>{
+  window.removeEventListener('pagehide',flush);window.removeEventListener('beforeunload',flush);
+  flush();
+ },{once:true});
 }
 function requestNewFlight(){
+ discardExpiredPlannerDraft();
  const draft=data.flightDraft,owner=editingOwner();
  if(!draft||draft.owner!==owner||!Array.isArray(draft.fields)){editFlight();return;}
- const snapshot=JSON.stringify(draft);
- openDialog('<h2>'+tr('Черновик рейса')+'</h2><p>'+tr('Продолжить сохранённое заполнение или создать новый рейс?')+'</p><div class="controls"><button type="button" class="primary" id="resumeFlightDraft">'+tr('Продолжить заполнение')+'</button><button type="button" id="newFlightDraft">'+tr('Создать новый рейс')+'</button><button type="button" data-action="close">'+tr('Отмена')+'</button></div>');
- const current=()=>editingOwner()===owner&&JSON.stringify(data.flightDraft)===snapshot;
- byId('resumeFlightDraft').onclick=()=>{if(current())editFlight(null,false,null,cloneEditing(draft));};
- byId('newFlightDraft').onclick=()=>{if(!current())return;delete data.flightDraft;save(false);editFlight(null,false,{});};
+ openDialog('<h2 id="flightDraftTitle">'+tr('Черновик рейса')+'</h2><p>'+tr('Продолжить сохранённое заполнение или создать новый рейс?')+'</p><div class="controls"><button type="button" class="primary" id="resumeFlightDraft">'+tr('Продолжить заполнение')+'</button><button type="button" id="newFlightDraft">'+tr('Создать новый рейс')+'</button><button type="button" data-action="close">'+tr('Отмена')+'</button></div>','draft');
+ byId('resumeFlightDraft').onclick=()=>{
+  if(editingOwner()!==owner)return;
+  if(discardExpiredPlannerDraft()||!data.flightDraft)editFlight(null,false,{});
+  else if(data.flightDraft===draft)editFlight(null,false,null,cloneEditing(draft));
+ };
+ byId('newFlightDraft').onclick=()=>{
+  if(editingOwner()!==owner||data.flightDraft&&data.flightDraft!==draft)return;
+  delete data.flightDraft;save(false);editFlight(null,false,{});
+ };
 }
 function addPlannerAirport(){
  const form=byId('editForm');if(!form?.matches('[data-planning]'))return;
@@ -52,10 +85,15 @@ function addPlannerAirport(){
  const missing=['dep','arr'].find(key=>!airport(resolveAirportInput(form.elements[key].value)));
  const initialCode=missing?form.elements[missing].value.trim().toUpperCase():'';
  const resume=code=>{
+  plannerAirportOwner='';
   if(editingOwner()!==owner)return;
-  if(code&&missing){const field=draft.fields.find(f=>f.name===missing);if(field)field.value=code;}
+  if(code&&missing){
+   const field=draft.fields.find(f=>f.name===missing);
+   if(field&&field.value!==code){field.value=code;draft.lastEditedAt=Date.now();}
+  }
   data.flightDraft=draft;save(false);editFlight(null,false,null,draft);
  };
+ plannerAirportOwner=owner;
  addAirport({owner,initialCode,onAdded:resume,onCancel:()=>resume()});
 }
 const completionFields=['status','ata','ataDate','actualMinutes'];

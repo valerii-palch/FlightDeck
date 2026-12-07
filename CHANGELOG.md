@@ -1,5 +1,21 @@
 # История выпусков
 
+## v0.6.7
+
+- На главной номер рейса и заголовки карточек открывают нужный раздел. Карточки выровнены, а редактирование и уход на запасной доступны вверху Полётного центра.
+- В подробной погоде видны условия, время наблюдения, авиационные показатели и периоды прогноза. Исходные сводки можно раскрыть и скопировать.
+- Тему можно выбрать вручную или оставить автоматическую смену. Улучшена читаемость верхней панели днём. Описание обновления показывается на языке приложения.
+- Добавлены пять достижений по общему числу перевезённых пассажиров, включая прошлые рейсы.
+- Черновик хранится 12 часов с последнего изменения. После этого при добавлении рейса откроется новая форма.
+
+### English
+
+- Open flight details from the flight number and other sections from their card titles. Home cards line up, and Edit and Divert actions are at the top of Flight Center.
+- Detailed airport weather shows conditions, observation time, aviation readings, and forecast periods. You can expand and copy the original reports.
+- Choose a theme or let it follow the time of day. The daytime toolbar is easier to read. Update notes follow the app language.
+- Five milestones count all passengers carried, including on past flights.
+- Flight drafts expire 12 hours after the last edit. After that, adding a flight opens a fresh form.
+
 ## v0.6.6
 
 - Главная и подробности рейса показывают маршрут, статус, прогресс и время вылета и прилёта в общей компоновке.

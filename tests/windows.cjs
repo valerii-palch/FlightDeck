@@ -220,7 +220,7 @@ async function testApplication() {
     assert.match(await page.locator('.flight-route-summary').textContent(), /01:45/);
     for(const theme of ['morning','day','evening','night']){
       await page.evaluate(theme=>{
-        updateDaylight=()=>{document.body.dataset.daylight=theme;};
+        daylightPreference=theme;
         updateDaylight();
       },theme);
       await page.waitForTimeout(2600);
@@ -460,7 +460,11 @@ async function testApplication() {
     assert.deepEqual(errors, []);
     await page.evaluate(()=>{
       queueCloudSync=()=>{};cloudSession={user:{id:'draft-disk-test'},expiresAt:Date.now()+3600000};journalOwner='draft-disk-test';data={airports:[{icao:'UUEE',timezone:'Europe/Moscow'},{icao:'ULLI',timezone:'Europe/Moscow'}],flights:[]};tail=fleet[0].tail;
-      editFlight(null,false,{dep:'UUEE',arr:'ULLI',date:'2027-01-01',std:'10:00',sta:'11:00'});const form=byId('editForm');form.restorePlanningStep(2);form.elements.pax.value='7';form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);
+      setDaylightPreference('evening');
+      editFlight(null,false,{dep:'UUEE',arr:'ULLI',date:'2027-01-01',std:'10:00',sta:'11:00'});
+      const form=byId('editForm');form.restorePlanningStep(2);
+      form.elements.pax.value='7';form.elements.pax.dispatchEvent(new Event('input',{bubbles:true}));
+      form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);
     });
     const closed = app.waitForEvent('close', { timeout: 10000 });
     await page.evaluate(()=>byId('dialog').close());
@@ -469,6 +473,8 @@ async function testApplication() {
     app = await electron.launch({cwd:windows,executablePath:process.env.FLIGHTDECK_TEST_EXE||requireWindows('electron'),args:[...(process.env.FLIGHTDECK_TEST_EXE?[]:['.']),'--user-data-dir='+profile],timeout:30000});
     const restarted=await app.firstWindow();await restarted.waitForLoadState('domcontentloaded');await restarted.waitForFunction(()=>typeof requestNewFlight==='function');
     assert.equal(await restarted.evaluate(()=>data.flightDraft?.owner),'draft-disk-test');
+    assert.equal(await restarted.evaluate(()=>Number.isFinite(data.flightDraft?.lastEditedAt)),true);
+    assert.equal(await restarted.evaluate(()=>document.body.dataset.daylight),'evening');
     await restarted.evaluate(()=>{cloudSession={user:{id:'draft-disk-test'},expiresAt:Date.now()+3600000};journalOwner='draft-disk-test';queueCloudSync=()=>{};requestNewFlight();});
     await restarted.locator('#resumeFlightDraft').click();
     assert.equal(await restarted.locator('#editForm').getAttribute('data-planning-step'),'2');

@@ -2,7 +2,8 @@
 async function verifyFlightLayout(theme, captureIndex=2) {
  const check=(ok,label)=>{if(!ok)throw new Error('Flight layout: '+label);};
  const near=(a,b)=>Math.abs(a-b)<1.1;
- updateDaylight=()=>{document.body.dataset.daylight=theme;};updateDaylight();
+ const preference=daylightPreference;
+ daylightPreference=theme;updateDaylight();
  const saved={flights:data.flights,airports:data.airports,page,tail,selected,explicitAircraft};
  data.airports=[
   {icao:'UUEE',iata:'SVO',cityRu:'Москва',nameRu:'Международный аэропорт Шереметьево имени А. С. Пушкина',nameEn:'Sheremetyevo Alexander S. Pushkin International Airport',timezone:'Europe/Moscow'},
@@ -67,6 +68,6 @@ async function verifyFlightLayout(theme, captureIndex=2) {
  data.flights=[{...base,...cases[captureIndex]}];page='home';render();
  await new Promise(resolve=>setTimeout(resolve,2700));
  verify();
- window.restoreFlightLayoutFixture=()=>{data.flights=saved.flights;data.airports=saved.airports;page=saved.page;tail=saved.tail;selected=saved.selected;explicitAircraft=saved.explicitAircraft;render();};
+ window.restoreFlightLayoutFixture=()=>{data.flights=saved.flights;data.airports=saved.airports;page=saved.page;tail=saved.tail;selected=saved.selected;explicitAircraft=saved.explicitAircraft;daylightPreference=preference;updateDaylight();render();};
  return 'PASS: shared endpoint rows, time strikes, centered day badges and '+theme+' surfaces at '+innerWidth+'px';
 }

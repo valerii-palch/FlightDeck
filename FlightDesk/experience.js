@@ -29,11 +29,16 @@ const mapsKey=(()=>{
 function editSettings(anchor = null) {
  const link=([action,label])=>`<button type="button" data-action="${action}"><span>${tr(label)}</span><span aria-hidden="true">›</span></button>`;
  const section=(title,links)=>'<fieldset class="settings-section"><legend>'+tr(title)+'</legend><div class="settings-links">'+links.map(link).join('')+'</div></fieldset>';
+ const clock=hour=>String(hour).padStart(2,'0')+':00';
+ const intervals=daylightSchedule.map(([,label,start],i)=>`${tr(label)} ${clock(start)}–${clock(daylightSchedule[(i+1)%daylightSchedule.length][2])}`).join(' · ');
  openDialog(`<header class="settings-header"><h2 id="settingsTitle" tabindex="-1" autofocus>${tr("Настройки")}</h2><button class="icon-button" data-action="close" aria-label="${tr("Закрыть настройки")}">`+toolbarIcon('close')+'</button></header>'+
  '<div class="settings-layout settings-flyout">'+
  section('Приложение',[['tour','Повторить обучение'],['feedback','Обратная связь']])+
+ `<fieldset class="settings-section theme-settings"><legend>${tr('Тема оформления')}</legend><select id="themePreference" aria-label="${tr('Тема оформления')}" aria-describedby="themeSchedule">${[['auto','Автоматически'],...daylightSchedule].map(([key,label])=>option(key,tr(label),daylightPreference)).join('')}</select>
+ <small id="themeSchedule">${tr('По местному времени устройства')} · ${intervals}</small></fieldset>`+
  section('Журнал',[['backup','Резервная копия'],['clear-journal','Очистить журнал'],['clear-airports','Очистить аэропорты']])+
  section('Обновления',[['update','Обновить приложение']])+'</div>','settings',anchor);
+ byId('themePreference').onchange=event=>setDaylightPreference(event.target.value);
 }
 
 function editProfileName() {
@@ -352,14 +357,29 @@ function travelAchievements(rows) {
  return {countries,continents};
 }
 
+const passengerMilestones=[
+ [1000,'Начало положено'],[5000,'Первая пятерка'],[20000,'Целый город'],
+ [50000,'На половине пути'],[100000,'100 тыс. друзей']
+];
+function passengerAchievements(rows){
+ const passengers=transportedPassengers(rows);
+ const format=new Intl.NumberFormat(appLanguage());
+ return passengerMilestones.map(([goal,title])=>{
+  const earned=passengers>=goal,current=Math.min(passengers,goal),target=format.format(goal);
+  const description=tr('Перевези {count} пассажиров').replace('{count}',target);
+  return `<article class="achievement passenger-achievement${earned?' earned':''}" data-passenger-goal="${goal}"><span class="achievement-mark" aria-hidden="true">${navIcon('pilot')}</span><div>
+  <strong>${tr(title)}</strong><small>${description}</small><progress max="${goal}" value="${current}" aria-label="${description}"></progress><small>${format.format(current)} / ${target}${earned?' · '+tr('Достигнуто'):''}</small></div></article>`;
+ }).join('');
+}
 function achievementPanel() {
- const {countries,continents}=travelAchievements(summaryFlights());
+ const rows=summaryFlights(),{countries,continents}=travelAchievements(rows);
  const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Еще не посещен"))+'</small></div></article>';
  const flag=code=>[...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
  return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+continents.size+' / '+Object.keys(countryGroups).length+'</h3>'+
  '<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
  `<h3 class="facts">${tr("Страны и территории ·")} `+countries.size+' / '+countryContinents.size+'</h3>'+
- (countries.size?'<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+'</section>';
+ (countries.size?'<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+
+ `<h3 class="facts">${tr('Пассажиры')}</h3><div class="achievement-grid" tabindex="0" role="region" aria-label="${tr('Достижения по пассажирам')}">${passengerAchievements(rows)}</div></section>`;
 }
 
 function dashboardActivity(rows) {
