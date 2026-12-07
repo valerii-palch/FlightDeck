@@ -1,0 +1,61 @@
+name: Check desktop journal edge cases
+on:
+  push:
+    branches: ['verify/journal/v0.7.2']
+permissions:
+  contents: read
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the UI and exercise the existing synthetic harness in Chrome
+        run: |
+          python3 FlightDesk/build-web.py
+          npm install --prefix "$RUNNER_TEMP/journal" --no-save --no-audit --no-fund playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/journal/node_modules"
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+            try {
+              const ui=await browser.newPage();
+              await ui.route(/^https?:/,r=>r.abort());
+              await ui.goto('file://'+path.resolve('FlightDesk/FlightDesk.html'));
+              await ui.addScriptTag({path:'tests/density-check.js'});
+              for(const [width,height] of [[1500,900],[960,700]]){
+                await ui.setViewportSize({width,height});
+                for(const language of ['ru','en']){
+                  for(const view of ['diversion-journal','diversion-history','home-full-route','completed-badges']){
+                    const result=await ui.evaluate(async ({language,view})=>{
+                      prepareDensityReview(language);return await densityView(view);
+                    },{language,view});
+                    assert.deepEqual(result.failures,[],JSON.stringify(result));
+                  }
+                  await ui.evaluate(()=>{
+                    const r={...densityFlight,dep:'HEGN',arr:'UUEE',date:'2026-12-06',std:'16:00',atd:'16:00',sta:'23:48',
+                      ata:'20:05',status:'Уход на запасной',diversionAirport:'ZZXZ',
+                      continuation:{date:'2026-12-07',std:'01:00',sta:'04:00',status:'Запланирован'}};
+                    data.airports.push({icao:'ZZXZ',cityRu:'Аэропорт города с очень длинным названием',cityEn:'A city with an exceptionally long name',name:'Test',timezone:'Asia/Sakhalin'});
+                    data.flights=[r];page='journal';
+                    for(const date of ['2026-12-06','2026-12-07']){
+                      journalDate=date;journalQuery='ZZXZ';render();
+                      const table=document.querySelector('.flight-board'),rows=[...table.querySelectorAll('tbody.board-linked tr')];
+                      const cities=[...rows[0].querySelectorAll('.board-city')];
+                      if(rows.length!==2||Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)>1||table.scrollWidth>table.clientWidth+1)
+                        throw Error('Cross-day grouping or alignment failed');
+                      if(rows[0].querySelectorAll('.board-route')[1].textContent.trim()!=='ZZXZ')throw Error('Missing IATA placeholder');
+                    }
+                    journalDate='';journalQuery='';
+                  });
+                  console.log('PASS',width,height,language,'grouped journal, completed edits, date rollover, missing IATA and badges');
+                }
+              }
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
