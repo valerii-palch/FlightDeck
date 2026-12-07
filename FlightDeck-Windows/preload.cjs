@@ -12,8 +12,10 @@ contextBridge.exposeInMainWorld('flightDeckSession', {
 });
 
 contextBridge.exposeInMainWorld('flightDeckWindow', {
- nativeControls: true,
  request: action => ipcRenderer.invoke('window-action', action)
 });
 
-contextBridge.exposeInMainWorld('flightDeckWeather', {request: (product, ids) => ipcRenderer.invoke('aviation-weather', product, ids)});
+contextBridge.exposeInMainWorld('flightDeckWeather', {
+ request: (product, ids) => ipcRenderer.invoke('aviation-weather', product, ids),
+ copy: text => ipcRenderer.invoke('copy-weather', text)
+});

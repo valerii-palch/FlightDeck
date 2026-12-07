@@ -1,5 +1,5 @@
 // Native WebKit/Electron UI review. Synthetic account only; never attaches a real session.
-const densityViews=['home','center','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
+const densityViews=['home','center','flight-weather','journal','fleet','fleet-a350','fleet-b777','aircraft','airports','airport','airport-form','pilot','profile-name','photo-crop','settings','planner','actual','loading','loading-a350','loading-b777','review','edit','draft','stage','fuel','stand','diversion','delete','backup','clear-flights','clear-airports','conflict','replacement','update','calendar','notice','login','splash','tour-0','tour-1','tour-2','tour-3','tour-4','empty-home','empty-journal','large-journal','pilot-achievements','center-stages','feedback','return-prompt','continuation','continuation-actual','home-scheduled','home-active','home-diversion','theme-morning','theme-day','theme-evening','theme-night'];
 function prepareDensityReview(language='ru') {
  queueCloudSync=()=>{};clearTimeout(cloudTimer);cloudBusy=false;
  cloudSession={user:{id:'density-review',email:'synthetic@example.test'},expiresAt:Date.now()+3600000};journalOwner='density-review';
@@ -31,6 +31,7 @@ async function densityView(name) {
  else if(name.startsWith('fleet-')){page='fleet';fleetSlide=name==='fleet-a350'?1:2;render();}
  else if(name==='aircraft'){detailTail=fleet[1].tail;page='aircraft';render();}
  else if(name==='airport')openAirportCard('UUEE');
+ else if(name==='flight-weather')document.querySelector('[data-action=flight-weather]').click();
  else if(name==='airport-form')addAirport();
  else if(name==='pilot-achievements'){page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});}
  else if(name==='center-stages'){page='center';render();document.querySelector('.flight-danger').scrollIntoView({block:'end'});}
@@ -58,7 +59,7 @@ async function densityView(name) {
  else if(name==='update')openApplicationUpdate();
  else if(name==='calendar'){planner();const anchor=form().querySelector('[data-action="pick-date"]');openCalendar(anchor,'2026-12-01',()=>{});}
  else if(name==='notice')notice(tr('Не удалось открыть ссылку в браузере.'));
- else if(name==='login'){cloudSession=null;renderAccessGate();byId('accessGate').hidden=false;byId('cloudStatus').textContent=tr('Не удалось открыть ссылку в браузере.');}
+ else if(name==='login'){cloudSession=null;render();byId('cloudStatus').textContent=tr('Не удалось открыть ссылку в браузере.');}
  else if(name==='splash'){byId('splash').classList.remove('ready');byId('splash').removeAttribute('aria-hidden');}
  else if(name.startsWith('tour-')){startTour();tourIndex=Number(name.slice(5));showTourStep();}
  else if(name.startsWith('empty-')){data.flights=[];page=name.slice(6);render();}
@@ -74,7 +75,7 @@ function densityGeometry(name){
  for(const e of document.querySelectorAll('.sidebar .nav-label'))if(e.scrollWidth>e.clientWidth+1)failures.push('menu clips '+e.textContent);
  const d=byId('dialog');if(d.open){const r=d.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)failures.push('dialog outside viewport');}
  if(name.startsWith('home')||name==='empty-home'){
-  const w=byId('main').parentElement;if(innerWidth>=960&&innerHeight>=700&&w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
+  const w=byId('main').parentElement;if(innerWidth>=800&&innerHeight>=600&&w.scrollHeight>w.clientHeight+1)failures.push('home scroll '+w.scrollHeight+'/'+w.clientHeight);
   for(const e of document.querySelectorAll('.dashboard-card'))if(e.scrollHeight>e.clientHeight+1)failures.push('card overflow '+e.className);
  }
  if(name.startsWith('loading')){const e=formBody();if(innerHeight>=620&&e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}

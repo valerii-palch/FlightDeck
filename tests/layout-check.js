@@ -5,8 +5,8 @@ async function verifyFlightLayout(theme, captureIndex=2) {
  updateDaylight=()=>{document.body.dataset.daylight=theme;};updateDaylight();
  const saved={flights:data.flights,airports:data.airports,page,tail,selected,explicitAircraft};
  data.airports=[
-  {icao:'UUEE',iata:'SVO',cityRu:'Москва',nameRu:'Международный аэропорт Шереметьево имени А. С. Пушкина',timezone:'Europe/Moscow'},
-  {icao:'VVCR',iata:'CXR',cityRu:'Нячанг',nameRu:'Международный аэропорт Камрань',timezone:'Asia/Ho_Chi_Minh'}
+  {icao:'UUEE',iata:'SVO',cityRu:'Москва',nameRu:'Международный аэропорт Шереметьево имени А. С. Пушкина',nameEn:'Sheremetyevo Alexander S. Pushkin International Airport',timezone:'Europe/Moscow'},
+  {icao:'VVCR',iata:'CXR',cityRu:'Нячанг',nameRu:'Международный аэропорт Камрань',nameEn:'Cam Ranh International Airport',timezone:'Asia/Ho_Chi_Minh'}
  ];
  const base={id:'layout-test',number:'AFL 0295',tail:fleet[0].tail,dep:'UUEE',arr:'VVCR',date:'2026-11-27',std:'19:05',sta:'05:25',staDate:'2026-11-28',pax:120};
  const cases=[
@@ -25,6 +25,11 @@ async function verifyFlightLayout(theme, captureIndex=2) {
    const rects=endpoints.map(e=>e.querySelector(selector).getBoundingClientRect());
    check(near(rects[0].top,rects[1].top),'shared row '+selector);
   }
+  const rail=document.querySelector('.route-rail'),progress=byId('flightTrack');
+  check(rail&&progress?.querySelector('.flight-marker')&&progress.hasAttribute('aria-valuenow'),'route progress between endpoints');
+  const [departure,arrival]=endpoints.map(endpoint=>endpoint.querySelector('.code').getBoundingClientRect());
+  check(departure.right<rail.getBoundingClientRect().right&&arrival.left>rail.getBoundingClientRect().left,'route rail separates airport codes');
+  check(endpoints.every(e=>e.querySelector('.route-local').textContent.includes('GMT')),'local time and GMT offset');
   for(const el of document.querySelectorAll('del .clock-value'))check(getComputedStyle(el).textDecorationLine.includes('line-through'),'planned time strike');
   for(const stamp of document.querySelectorAll('#main .clock-stamp')) {
    const badge=stamp.querySelector('.day-offset'),value=stamp.querySelector('.clock-value');

@@ -156,9 +156,9 @@ async function requestAviationWeather(product,ids){
 }
 let weatherStorage;try{weatherStorage=localStorage;}catch{}
 const aviationWeather=new AviationWeatherService({request:requestAviationWeather,storage:weatherStorage,onChange:()=>updateWeatherPanels()});
-function weatherPanel(code,{full=false,at=null,historical=false,home=false,placeholder=false,forecast=false,observationOnly=false}={}){
+function weatherPanel(code,{full=false,at=null,historical=false,route=false,placeholder=false,forecast=false,observationOnly=false}={}){
  const valid=/^[A-Z]{4}$/.test(code||'');if(!valid&&!placeholder)return '';
- return '<div class="aviation-weather'+(full?' weather-full':' weather-compact')+(home?' weather-home':'')+(placeholder?' weather-reserved':'')+'" '+(valid?'data-weather-code="'+esc(code)+'"':'data-weather-placeholder')+(full?' data-weather-full':'')+(home?' data-weather-home':'')+(observationOnly?' data-weather-observation-only':'')+(Number.isFinite(at)?' data-weather-at="'+at+'"':'')+(forecast?' data-weather-forecast':'')+(historical?' data-weather-historical':'')+'></div>';
+ return '<div class="aviation-weather'+(full?' weather-full':' weather-compact')+(route?' route-weather':'')+(placeholder&&!route?' weather-reserved':'')+'" '+(valid?'data-weather-code="'+esc(code)+'"':'data-weather-placeholder')+(full?' data-weather-full':'')+(route?' data-weather-route':'')+(observationOnly?' data-weather-observation-only':'')+(Number.isFinite(at)?' data-weather-at="'+at+'"':'')+(forecast?' data-weather-forecast':'')+(historical?' data-weather-historical':'')+'></div>';
 }
 function weatherStamp(code,stamp,short=false){
  if(!Number.isFinite(stamp))return '—';const iso=new Date(stamp).toISOString();
@@ -177,30 +177,65 @@ function describeWeather(wx){
   return result.join(' ');
  }).join(' · ');
 }
-function weatherConditionsHTML(w,full){
+function weatherValues(w){
  const value=(n,unit)=>n===null?'—':Math.round(n*10)/10+unit;
- const wind=(w.direction===null?'—':w.direction==='VRB'?'VRB':w.direction+'°')+' '+value(w.speed,' kt')+(w.gust===null?'':' G'+value(w.gust,' kt'))+(w.variableSector?' · '+w.variableSector:'');
- const visibility=w.visibilityMeters===null?'—':(w.visibilityRelation==='less'?'&lt; ':w.visibilityRelation==='greater'?'> ':w.visibilityAtLeast?'≥ ':'')+(w.visibilityMeters>=1000?value(w.visibilityMeters/1000,' '+tr('км')):value(w.visibilityMeters,' '+tr('м')));
- const icon=w.wx?.includes('TS')?'⛈':/RA|DZ/.test(w.wx)?'☂':/SN|SG|PL/.test(w.wx)?'❄':w.ceiling!==Infinity&&w.clouds.length?'☁':w.ceiling===Infinity?'☀':'◌';
- const category='<span class="weather-category"'+(w.category?' data-category="'+w.category+'"':'')+'>'+ (w.category||tr('Н/Д'))+'</span>';
- const compact='<span class="weather-icon" aria-hidden="true">'+icon+'</span><span>'+value(w.temp,' °C')+'</span><span>'+wind+'</span><span>'+visibility+'</span>'+category;
+ const direction=w.direction===null?'':w.direction==='VRB'?'VRB':w.direction+'°';
+ const wind=[direction,w.speed===null?'':value(w.speed,' kt'),w.gust===null?'':'G'+value(w.gust,' kt')].filter(Boolean).join(' ')+(w.variableSector?' · '+w.variableSector:'');
+ const visibility=w.visibilityMeters===null?'—':(w.visibilityRelation==='less'?'< ':w.visibilityRelation==='greater'?'> ':w.visibilityAtLeast?'≥ ':'')+(w.visibilityMeters>=1000?value(w.visibilityMeters/1000,' '+tr('км')):value(w.visibilityMeters,' '+tr('м')));
+ return {wind:wind||'—',visibility,temperature:value(w.temp,' °C'),qnh:value(w.qnh,' hPa'),dewpoint:value(w.dewpoint,' °C')};
+}
+const cloudCoverLabels={FEW:'Малооблачно',SCT:'Облачно с прояснениями',BKN:'Облачно',OVC:'Пасмурно',VV:'Вертикальная видимость',CLR:'Ясно',SKC:'Ясно',NSC:'Нет значимой облачности',NCD:'Облачность не обнаружена'};
+function weatherCondition(w){
+ const cover=[...w.clouds].reverse().find(c=>cloudCoverLabels[c.cover])?.cover;
+ const label=w.wx?describeWeather(w.wx):w.cavok?tr('Без значимых явлений'):tr(cloudCoverLabels[cover]||'Условия не указаны');
+ const icon=w.wx?.includes('TS')?'⛈':/RA|DZ/.test(w.wx)?'☂':/SN|SG|PL/.test(w.wx)?'❄':/FG|BR|HZ/.test(w.wx)?'≋':
+  ['FEW','SCT','BKN','OVC','VV'].includes(cover)?'☁':w.cavok||['SKC','CLR','NSC','NCD'].includes(cover)?'☀':'◌';
+ return {label,icon};
+}
+function weatherCategoryHTML(w){
+ return w.category?`<span class="weather-category" data-category="${w.category}">${w.category}</span>`:'';
+}
+function weatherConditionsHTML(w,full){
+ const {wind,visibility,temperature,qnh,dewpoint}=weatherValues(w),{icon}=weatherCondition(w);
+ const category=weatherCategoryHTML(w)||'<span class="weather-category">'+tr('Н/Д')+'</span>';
+ const compact='<span class="weather-icon" aria-hidden="true">'+icon+'</span><span>'+temperature+'</span><span>'+esc(wind)+'</span><span>'+esc(visibility)+'</span>'+category;
  if(!full)return '<div class="weather-line">'+compact+'</div>';
  const coverLabels={FEW:'Малооблачно',SCT:'Рассеянная',BKN:'Значительная',OVC:'Сплошная',VV:'Вертикальная видимость',CLR:'Ясно',SKC:'Ясно',NSC:'Нет значимой облачности',NCD:'Облачность не обнаружена'};
  const clouds=w.clouds.map(c=>tr(coverLabels[c.cover]||c.cover)+(c.base===null?'':' · '+c.base+' ft AGL')+(c.type?' '+c.type:'')).join('; ')|| (w.cavok?tr('CAVOK: видимость ≥10 км, без значимой облачности и явлений'):'—');
  return '<div class="weather-line">'+compact+'</div><dl class="weather-parameters">'+[
- ['Точка росы',value(w.dewpoint,' °C')],['QNH',value(w.qnh,' hPa')],['Облачность',clouds],['Погодные явления',describeWeather(w.wx)]
+ ['Точка росы',dewpoint],['QNH',qnh],['Облачность',clouds],['Погодные явления',describeWeather(w.wx)]
  ].map(([label,v])=>'<div><dt>'+tr(label)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
 }
+function renderRouteWeather(code,metar,entry,status,historical){
+ const key='metar:'+code,loading=aviationWeather.inflight.has(key)||aviationWeather.pending.has(key),failed=aviationWeather.failures.has(key);
+ if(!metar){
+  const state=loading?'loading':failed||entry.metarUntrusted?'error':'empty';
+  const label=loading?'Загрузка погоды…':failed?'Не удалось обновить погоду':entry.metarUntrusted?'Время сводки недостоверно':'Данные недоступны';
+  return `<div class="route-weather-message" data-state="${state}" role="status">${tr(label)}</div>`;
+ }
+ const {wind,visibility,qnh,temperature}=weatherValues(metar),{label,icon}=weatherCondition(metar);
+ const statusLabel=entry.metarUntrusted?'Время сводки недостоверно':failed||entry.metarUnavailable?'Нет обновления. Показан кеш.':status==='stale'?'Устаревшие данные':status==='aging'?'Устаревающие данные':'';
+ return `<div class="route-weather-conditions"><span aria-hidden="true" class="route-weather-icon">${icon}</span>
+  <strong>${temperature}</strong><span class="route-weather-label">${esc(label)}</span>${weatherCategoryHTML(metar)}</div>
+  <dl class="route-weather-metrics">${[['Ветер',wind],['Видимость',visibility],['QNH',qnh]].map(([key,value])=>`<div><dt>${tr(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
+  ${statusLabel||historical?`<small class="route-weather-note${statusLabel?' is-aging':''}" title="${historical?tr('Текущая погода, не на дату рейса'):''}">${[statusLabel&&tr(statusLabel),historical&&tr('Текущая погода')].filter(Boolean).join(' · ')}</small>`:''}`;
+}
+function openFlightWeather(button){
+ const panel=button.closest('.route-weather-area')?.querySelector('[data-weather-code]');
+ if(!panel)return;
+ const {weatherCode,weatherAt}=panel.dataset;
+ openDialog(`<header class="weather-dialog-header"><h2 id="flightWeatherTitle" tabindex="-1">${tr('Погода')} · ${esc(weatherCode)}</h2><button type="button" class="icon-button" data-action="close" aria-label="${tr('Закрыть')}">${toolbarIcon('close')}</button></header>${weatherPanel(weatherCode,{full:true,at:weatherAt===undefined?null:Number(weatherAt),historical:panel.hasAttribute('data-weather-historical')})}`,'flight-weather',button);
+ byId('dialog').querySelector('.weather-details').open=true;
+ byId('flightWeatherTitle').focus();
+}
 function renderWeatherPanel(node){
- const placeholder=node.hasAttribute('data-weather-placeholder'),code=node.dataset.weatherCode,entry=aviationWeather.get(code),full=node.hasAttribute('data-weather-full'),home=node.hasAttribute('data-weather-home'),historical=node.hasAttribute('data-weather-historical');
+ const placeholder=node.hasAttribute('data-weather-placeholder'),code=node.dataset.weatherCode,entry=aviationWeather.get(code),full=node.hasAttribute('data-weather-full'),route=node.hasAttribute('data-weather-route'),historical=node.hasAttribute('data-weather-historical');
  const identity=entry.metar&&weatherIdentity(entry.metar,'metar'),decoded=identity?.valid?decodeAviationWeather(entry.metar):null,metar=decoded&&!decoded.nil?decoded:null;
  const at=node.hasAttribute('data-weather-at')?Number(node.dataset.weatherAt):Date.now(),taf=entry.taf&&weatherIdentity(entry.taf,'taf').valid?normalizeForecast(entry.taf):null,forecast=forecastAt(taf,at),status=observationStatus(metar?.observedAt);
  const empty='<small class="muted">'+tr(placeholder?'Погода будет доступна после выбора аэропорта':'Данные недоступны')+'</small>';
  let html='';
- if(home){
-  // Completed flights show explicitly current conditions, never an unlabeled historical observation.
-  html=metar?weatherConditionsHTML(metar,false):empty;
-  node.title=[historical?tr('Текущая погода, не на дату рейса'):'',metar&&status!=='current'?tr(status==='aging'?'Устаревающие данные':'Устаревшие данные'):''].filter(Boolean).join(' · ');
+ if(route){
+  html=renderRouteWeather(code,metar,entry,status,historical);
  }else{
   html='<section class="weather-observation"><header class="weather-heading"><small>'+(code?esc(code)+' · ':'')+'METAR / SPECI'+(historical?' · '+tr('Текущая погода, не на дату рейса'):'')+'</small>'+(code?'<button type="button" data-weather-refresh="'+esc(code)+'" aria-label="'+tr('Обновить погоду')+'">↻</button>':'')+'</header>';
   html+=metar?weatherConditionsHTML(metar,false):empty;
@@ -236,11 +271,12 @@ function activeWeatherCodes(){
  codes.push(...[...document.querySelectorAll(byId('dialog').open?'#dialog [data-weather-code]':'#main [data-weather-code]')].map(n=>n.dataset.weatherCode));
  return [...new Set(codes)].filter(Boolean);
 }
-function mountWeatherPanels(){updateWeatherPanels();aviationWeather.ensure(activeWeatherCodes());}
-function flightWeatherPanels(f,full=true){
+function mountWeatherPanels(){const pending=aviationWeather.ensure(activeWeatherCodes());updateWeatherPanels();return pending;}
+function flightWeatherPanels(f,shownCodes){
  const leg=displayRouteLeg(f),t=flightTimes(leg),root=flightTimes(f),historical=flown(f)||f.status==='Отменен';
  const arrival=leg.arr===f.arr&&Number.isFinite(t.estimatedArrival)?t.estimatedArrival:root.scheduledArrival;
- return '<div class="flight-weather-grid">'+[[f.dep,root.scheduledDeparture],[f.arr,arrival],[alternate(f),null]].filter(([code],i,all)=>code&&all.findIndex(c=>c[0]===code)===i).map(([code,at])=>weatherPanel(code,{full,at:historical?null:at,historical})).join('')+'</div>';
+ const other=[[f.dep,root.scheduledDeparture],[f.arr,arrival],[alternate(f),null]].filter(([code],i,all)=>code&&!shownCodes.includes(code)&&all.findIndex(c=>c[0]===code)===i);
+ return other.length?'<div class="flight-weather-grid">'+other.map(([code,at])=>weatherPanel(code,{full:true,at:historical?null:at,historical})).join('')+'</div>':'';
 }
 function bindPlannerWeather(form){
  let key='',timer;
@@ -258,7 +294,7 @@ function refreshAviationWeather(force=false){aviationWeather.ensure(activeWeathe
 document.addEventListener('click',async event=>{
  const button=event.target.closest('[data-weather-refresh],[data-weather-copy]');if(!button)return;event.preventDefault();event.stopPropagation();
  if(button.dataset.weatherRefresh){button.disabled=true;await aviationWeather.ensure([button.dataset.weatherRefresh],true);if(button.isConnected)button.disabled=false;}
- if(button.dataset.weatherCopy){const entry=aviationWeather.get(button.dataset.weatherCopy),text=[entry.metar?.rawOb,entry.taf?.rawTAF].filter(Boolean).join('\n\n');try{if(window.webkit?.messageHandlers?.copyWeather)window.webkit.messageHandlers.copyWeather.postMessage(text);else await navigator.clipboard.writeText(text);notice(tr('Скопировано'));}catch{notice(tr('Не удалось скопировать'));}}
+ if(button.dataset.weatherCopy){const entry=aviationWeather.get(button.dataset.weatherCopy),text=[entry.metar?.rawOb,entry.taf?.rawTAF].filter(Boolean).join('\n\n');try{if(window.webkit?.messageHandlers?.copyWeather)window.webkit.messageHandlers.copyWeather.postMessage(text);else if(window.flightDeckWeather?.copy)await window.flightDeckWeather.copy(text);else await navigator.clipboard.writeText(text);notice(tr('Скопировано'));}catch{notice(tr('Не удалось скопировать'));}}
 },true);
 // One lightweight due-time check; no per-airport timers or blind forced refreshes.
 setInterval(()=>refreshAviationWeather(),60000);

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, screen, session, shell } = require('electron');
 const { readFile, rename, rm, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 
@@ -30,6 +30,12 @@ ipcMain.handle('aviation-weather', async (event, product, ids) => {
     const rows=JSON.parse(text);if(!Array.isArray(rows))throw new Error('Invalid weather response');return rows;
   }
   throw new Error('Weather service unavailable');
+});
+
+ipcMain.handle('copy-weather', (event, text) => {
+  if (event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== appURL) throw new Error('Invalid sender');
+  if (typeof text !== 'string' || Buffer.byteLength(text) > 65536) throw new Error('Invalid weather report');
+  clipboard.writeText(text);
 });
 
 ipcMain.handle('session-store', async (event, operation, value) => {
@@ -66,13 +72,12 @@ function openExternalLink(url, window) {
 
 async function createWindow() {
   nativeTheme.themeSource = 'dark';
-  const preferredContentSize = { width: 1200, height: 700 };
+  const preferredContentSize = { width: 1500, height: 900 };
   const area = screen.getPrimaryDisplay().workArea;
   const window = new BrowserWindow({
     title: 'FlightDeck',
-    frame: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {color:'#090d16',symbolColor:'#d2e3fa',height:56},
+    frame: false,
+    minimizable: true,
     width: Math.min(preferredContentSize.width, area.width),
     height: Math.min(preferredContentSize.height, area.height),
     resizable: false,

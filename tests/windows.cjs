@@ -48,6 +48,8 @@ async function testApplication() {
     await page.waitForSelector('#splash[aria-hidden="true"]', { state: 'attached' });
     assert.equal(await page.locator('#accessGate').isVisible(), true);
     assert.equal(await page.locator('#openDemo').count(), 0);
+    assert.equal(await page.locator('[data-window-action]').count(), 1);
+    assert.equal(await page.locator('[data-window-action=close]').isVisible(), true);
 
     await page.evaluate(() => {
       window.flightDeckSystemLanguages = ['ru'];
@@ -230,7 +232,7 @@ async function testApplication() {
     await page.addScriptTag({content:await readFile(resolve(__dirname,'layout-check.js'),'utf8')});
     const layoutWindow=await app.browserWindow(page);
     const originalLayoutSize=await layoutWindow.evaluate(window=>window.getContentSize());
-    for(const size of [[960,700],[1400,900]]) {
+    for(const size of [[960,700],[1500,900]]) {
       await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),size);
       for(const theme of ['morning','day','evening','night']) {
         console.log(await page.evaluate(theme=>verifyFlightLayout(theme,({morning:0,day:1,evening:2,night:6})[theme]),theme));
@@ -239,7 +241,7 @@ async function testApplication() {
       }
     }
     await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
-    for(const [width,height,language] of [[960,640,'ru'],[1400,900,'en']]) {
+    for(const [width,height,language] of [[960,640,'ru'],[1500,900,'en']]) {
       await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyIntroExperience(0,language),language));
       for(let step=0;step<5;step++) {
@@ -260,7 +262,7 @@ async function testApplication() {
     }
     await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),originalLayoutSize);
     await page.addScriptTag({content:await readFile(resolve(__dirname,'p1-check.js'),'utf8')});
-    for(const [width,height,language] of [[960,640,'ru'],[1400,900,'en']]) {
+    for(const [width,height,language] of [[960,640,'ru'],[1500,900,'en']]) {
       await layoutWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyP1Scenarios('cloud',language),language));
       for(const scenario of ['cloud','draft','undo']) {
@@ -400,7 +402,7 @@ async function testApplication() {
 
     await page.addScriptTag({content:await readFile(resolve(__dirname,'flight-updates-check.js'),'utf8')});
     const featureWindow=await app.browserWindow(page);
-    for(const [width,height,language] of [[960,700,'ru'],[1400,900,'en']]){
+    for(const [width,height,language] of [[960,700,'ru'],[1500,900,'en']]){
       await featureWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       console.log(await page.evaluate(language=>verifyFlightUpdates(language),language));
       for(const view of ['home','empty','planner','loading','loading-a350','loading-b777','fuel','fleet','fleet-a350','fleet-b777','profile','catalog','prompt','weather']){
@@ -423,7 +425,7 @@ async function testApplication() {
     const workArea = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().workAreaSize);
     const bounds = await nativeWindow.evaluate(window => window.getBounds());
     const insets = [bounds.width - initialSize[0], bounds.height - initialSize[1]];
-    assert.deepEqual(initialSize, [Math.min(1200, workArea.width-insets[0]), Math.min(700, workArea.height-insets[1])]);
+    assert.deepEqual(initialSize, [Math.min(1500, workArea.width-insets[0]), Math.min(900, workArea.height-insets[1])]);
     assert.equal(await nativeWindow.evaluate(window => window.isResizable()), false);
     assert.equal(await nativeWindow.evaluate(window => window.isMaximizable()), false);
     assert.equal(await nativeWindow.evaluate(window => window.isFullScreenable()), false);
@@ -431,13 +433,20 @@ async function testApplication() {
     assert.equal(await nativeWindow.evaluate(window => window.isMaximized() || window.isFullScreen()), false);
     await page.locator('.window-brand').dblclick({force:true});
     assert.equal(await nativeWindow.evaluate(window => window.isMaximized()), false);
-    assert.equal(await page.locator('[data-window-action]').count(),0);
-    for(const factor of [1,1.25,1.5,2]){
-      await nativeWindow.evaluate((window,factor)=>window.webContents.setZoomFactor(factor),factor);
-      const overlay=await page.evaluate(()=>navigator.windowControlsOverlay.getTitlebarAreaRect().toJSON());
-      assert.ok(overlay.width>0&&overlay.height>0);
-    }
-    await nativeWindow.evaluate(window=>window.webContents.setZoomFactor(1));
+    assert.equal(await page.locator('[data-window-action]').count(),1);
+    assert.equal(await page.locator('[data-window-action=close]').isVisible(),true);
+    assert.equal(await page.evaluate(()=>navigator.windowControlsOverlay?.visible??false),false);
+    assert.equal(await page.evaluate(()=>{
+      const close=document.querySelector('[data-window-action=close]');
+      const settings=document.querySelector('[data-action=settings]');
+      const a=close.getBoundingClientRect(),b=settings.getBoundingClientRect();
+      return a.width===b.width&&a.height===b.height&&Math.abs(a.y-b.y)<1&&
+        getComputedStyle(close).borderRadius===getComputedStyle(settings).borderRadius;
+    }),true);
+    assert.equal(await app.evaluate(({screen,BrowserWindow})=>{
+      const frame=BrowserWindow.getAllWindows()[0].getBounds(),area=screen.getDisplayMatching(frame).workArea;
+      return frame.x>=area.x&&frame.y>=area.y&&frame.x+frame.width<=area.x+area.width&&frame.y+frame.height<=area.y+area.height;
+    }),true);
     await nativeWindow.evaluate(window=>{window.focus();window.webContents.focus();});
     for (const key of ['F11','Alt+Enter','Control+Shift+f']) {
       await page.keyboard.press(key);
@@ -454,7 +463,8 @@ async function testApplication() {
       editFlight(null,false,{dep:'UUEE',arr:'ULLI',date:'2027-01-01',std:'10:00',sta:'11:00'});const form=byId('editForm');form.restorePlanningStep(2);form.elements.pax.value='7';form.elements.baggageKg.value='140';form.elements.cargoKg.value='14';savePlannerDraft(form);
     });
     const closed = app.waitForEvent('close', { timeout: 10000 });
-    await nativeWindow.evaluate(window=>window.close());
+    await page.evaluate(()=>byId('dialog').close());
+    await page.locator('[data-window-action=close]').click();
     await closed;
     app = await electron.launch({cwd:windows,executablePath:process.env.FLIGHTDECK_TEST_EXE||requireWindows('electron'),args:[...(process.env.FLIGHTDECK_TEST_EXE?[]:['.']),'--user-data-dir='+profile],timeout:30000});
     const restarted=await app.firstWindow();await restarted.waitForLoadState('domcontentloaded');await restarted.waitForFunction(()=>typeof requestNewFlight==='function');
@@ -477,10 +487,10 @@ async function testApplication() {
 async function reviewDesktopDensity(app,page) {
     await page.addScriptTag({content:await readFile(resolve(__dirname,'density-check.js'),'utf8')});
     const densityWindow=await app.browserWindow(page);
-    for(const [width,height,language] of [[1200,700,'ru'],[960,700,'en'],[800,600,'en']]) {
+    for(const [width,height,language] of [[1500,900,'ru'],[960,700,'en'],[800,600,'en']]) {
       await densityWindow.evaluate((window,size)=>window.setContentSize(...size),[width,height]);
       await page.evaluate(language=>prepareDensityReview(language),language);
-      const views=await page.evaluate(small=>small?['home','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);
+      const views=await page.evaluate(small=>small?['home','center','flight-weather','planner','loading','loading-a350','loading-b777','settings','login','theme-morning','theme-day','theme-evening','theme-night']:densityViews,width<960);
       for(const view of views) {
         const result=await page.evaluate(view=>densityView(view),view);
         await page.screenshot({path:resolve(__dirname,'ui-artifacts/density-windows-'+width+'-'+view+'.png')});

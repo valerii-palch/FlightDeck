@@ -1431,28 +1431,6 @@ select:not(.flight-select select) {
  border-color:#d4e7ff57;
 }
 :is(.flight-hero,.dashboard-latest) .badge { background-image:linear-gradient(120deg,#e2efff14,#0d17372b); }
-:root[data-native-toolbar] .window-right > .icon-button { width:28px; height:28px; min-height:28px; flex-basis:28px; }
-:root[data-platform="windows"] .window-controls { position:relative; }
-:root[data-platform="windows"] .window-controls::before {
- content:""; position:absolute; inset:0 76px 0 92px; app-region:drag;
-}
-.desktop-controls:not([hidden]) {
- position:fixed; top:0; left:0; z-index:9; height:var(--window-toolbar-height); padding:0 var(--window-toolbar-inset); display:flex;
- align-items:center; gap:8px;
-}
-.desktop-controls button {
- app-region:no-drag; appearance:none; box-sizing:border-box;
- flex:0 0 14px; width:14px; height:14px; min-width:0; min-height:0; padding:0; margin:0;
- display:grid; place-items:center; box-shadow:none;
- color:#25202b; background:var(--window-dot); border:1px solid #14162640; border-radius:50%;
-}
-.desktop-controls [data-window-action="close"] { --window-dot:#ff6059; }
-.desktop-controls [data-window-action="minimize"] { --window-dot:#ffbd2e; }
-.desktop-controls [data-window-action="fullscreen"] { --window-dot:#28c840; }
-.desktop-controls :is(svg,span) { opacity:0; width:10px; height:10px; font:700 11px/10px system-ui; }
-.desktop-controls:is(:hover,:focus-within) :is(svg,span) { opacity:1; }
-.desktop-controls button:focus-visible { outline:2px solid #f2f7ff; outline-offset:2px; }
-
 :root[data-platform="windows"] #nav #sidebarSyncAction:not([hidden]) {
  width:100%; text-align:left; font-size:12px; color:var(--blue);
 }
@@ -1928,10 +1906,6 @@ dialog[data-layout="cloud-review"] { width:min(860px,calc(100vw - 32px)); max-he
 .airport-list .aviation-weather { margin-top:8px; font-weight:400; }
 .route-summary-endpoint > .aviation-weather { grid-row:9; justify-self:stretch; align-self:stretch; margin-top:8px; }
 .route-summary-endpoint:last-child > .aviation-weather { justify-self:stretch; }
-:root[data-platform="windows"] .window-controls::before { inset:0 146px 0 0; }
-:root[data-platform="windows"] .window-right { margin-right:142px; position:relative; app-region:no-drag; }
-:root[data-platform="windows"] .desktop-controls { display:none; }
-.window-right button,.window-right time { app-region:no-drag; }
 .planner-steps { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .planner-steps li[hidden] { display:none; }
 .planner-steps:has(li[hidden]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
@@ -2400,4 +2374,155 @@ body .planner-seat-map { padding:8px; }
  main[data-page="home"] .dashboard-flight-actions:has(.flight-next) { grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); }
  main[data-page="home"] .flight-action-group { padding:3px 4px; gap:2px; }
  main[data-page="home"] .dashboard-flight-actions .flight-next { min-height:28px; padding-block:4px; }
+}
+
+/* The AppKit buttons set the axis of the application toolbar. */
+:root[data-platform="macos"] .window-controls :is(.window-brand,.window-right) {
+ transform:translateY(calc(var(--caption-center,28px) - var(--window-toolbar-height) / 2));
+}
+:root[data-platform="windows"] .window-controls { position:relative; }
+:root[data-platform="windows"] .window-controls::before {
+ content:""; position:absolute; inset:0 212px 0 64px; app-region:drag;
+}
+:root[data-platform="windows"] .window-right { position:relative; app-region:no-drag; }
+.desktop-controls:not([hidden]) {
+ position:fixed; z-index:11001; inset:0 auto auto 0; height:var(--window-toolbar-height);
+ padding-inline:var(--window-toolbar-inset); display:grid; align-items:center;
+}
+.desktop-controls .icon-button,.window-controls .window-right .icon-button {
+ box-sizing:border-box; width:34px; height:34px; min-height:34px; flex-basis:34px; padding:0;
+ border:1px solid var(--glass-border); border-radius:50%; background:var(--control-glass); box-shadow:var(--control-shadow);
+ app-region:no-drag;
+}
+.desktop-controls .icon-button svg { width:18px; height:18px; pointer-events:none; }
+.desktop-controls .icon-button:hover { border-color:#cae9ff91; }
+:root[data-platform="windows"] body:has(.shell[hidden]) .desktop-controls::after {
+ content:""; position:fixed; inset:0 12px auto 64px; height:var(--window-toolbar-height); app-region:drag;
+}
+
+/* Route, conditions and facts use the same structure on both flight screens. */
+.flight-summary { display:grid; gap:clamp(10px,1.2vw,20px); min-width:0; container-type:inline-size; }
+.flight-summary-heading { min-width:0; display:grid; gap:6px; }
+.flight-summary-heading .dashboard-card-heading { gap:8px; align-items:baseline; }
+.flight-summary-heading h2 { margin:0; color:inherit; font-size:clamp(16px,1.5vw,24px); }
+.flight-summary-heading time { flex:none; font-variant-numeric:tabular-nums; }
+.flight-summary-identity { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.flight-summary .flight-summary-number {
+ margin:0; font-size:clamp(26px,5.4cqi,64px); font-weight:750; letter-spacing:-.045em;
+ line-height:1.04; overflow-wrap:anywhere; min-width:0;
+}
+.flight-summary-badges {
+ display:flex; align-items:stretch; max-width:100%; overflow-wrap:anywhere;
+ width:fit-content; border:1px solid var(--glass-border); border-radius:var(--radius-control); background:var(--control-glass);
+}
+#main .flight-summary-badges .badge { display:grid; align-items:center; padding:5px 9px; font-size:clamp(11px,1.4cqi,14px); background:none; border:0; border-radius:0; white-space:normal; }
+#main .flight-summary-badges .badge + .badge { border-inline-start:1px solid var(--glass-border); }
+#main .flight-summary-badges .badge.late { color:#ffdc9b; }
+#main .flight-summary-badges .badge.good { color:#9de6c4; }
+
+#main .flight-summary .flight-route-summary {
+ grid-template-columns:minmax(0,1fr) minmax(40px,.8fr) minmax(0,1fr);
+ column-gap:clamp(8px,2cqi,22px); row-gap:clamp(3px,.7cqi,8px); padding:0;
+}
+#main .flight-summary .route-summary-endpoint > * { grid-column:1; margin:0; min-width:0; overflow-wrap:anywhere; }
+#main .flight-summary .route-summary-endpoint.route-arrival > * { grid-column:3; justify-self:end; text-align:right; }
+#main .flight-summary .route-summary-endpoint > small { font-size:clamp(11px,1.45cqi,15px); line-height:1.25; }
+#main .flight-summary .route-summary-endpoint > .flight-time-stack {
+ grid-row:2; grid-area:2 / 1; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 11px;
+}
+#main .flight-summary .flight-time-stack > * { align-self:baseline; }
+#main .flight-summary .route-arrival > .flight-time-stack { grid-column:3; flex-direction:row-reverse; }
+#main .flight-summary .flight-time-stack .time {
+ order:-1; color:inherit; font-size:clamp(25px,6.35cqi,69px); line-height:1.02; letter-spacing:-.05em; font-weight:730;
+}
+#main .flight-summary .flight-time-stack .time.good { color:#a2e8c9; }
+#main .flight-summary .flight-time-stack .time.late { color:#ffc0cc; }
+#main .flight-summary .flight-time-stack del { font-size:clamp(11px,2.1cqi,26px); line-height:1.15; }
+#main .flight-summary .route-summary-endpoint .route-local { grid-row:3; }
+#main .flight-summary .route-summary-endpoint .route-city { grid-row:4; font-size:clamp(15px,2.6cqi,29px); line-height:1.2; }
+#main .flight-summary .route-summary-endpoint .code {
+ grid-row:5; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; font-size:clamp(23px,5.25cqi,55px); line-height:1.04;
+}
+#main .flight-summary .route-arrival .code { justify-content:flex-end; }
+#main .flight-summary .code b { font-weight:730; }
+#main .flight-summary .code small { font-size:clamp(12px,2cqi,23px); color:var(--muted); }
+#main .flight-summary .route-summary-endpoint .route-airport-name { grid-row:6; overflow:visible; display:block; }
+.route-rail { grid-area:5 / 2; display:grid; gap:4px; min-width:0; align-self:center; padding-inline:8px; }
+.route-duration { text-align:center; font-size:clamp(10px,1.45cqi,14px); font-weight:650; line-height:1.08; }
+.route-rail .flight-track { height:2px; margin:5px 0 7px; background:var(--glass-border); }
+.route-rail .flight-track-fill { display:block; }
+.route-rail .flight-track::before,.route-rail .flight-track::after { display:none; }
+.route-rail .flight-marker { width:20px; height:20px; top:50%; border-width:1px; box-shadow:none; }
+.route-rail .flight-marker svg { width:12px; height:12px; }
+.route-rail-stop { position:absolute; left:50%; top:50%; width:5px; height:5px; border-radius:50%; background:var(--muted); transform:translate(-50%,-50%); }
+.flight-summary .route-stop-label { margin:0; }
+
+.route-weather-grid {
+ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; padding-block:8px;
+ border-block:1px solid var(--glass-border);
+}
+.route-weather-area { min-width:0; padding-inline-end:clamp(7px,2.1cqi,24px); }
+.route-weather-area + .route-weather-area { border-inline-start:1px solid var(--glass-border); padding-inline:clamp(7px,2.1cqi,24px) 0; }
+.route-weather-heading { display:flex; align-items:center; justify-content:space-between; gap:4px 8px; flex-wrap:wrap; }
+.route-weather-heading h3 { margin:0; font-size:clamp(12px,1.75cqi,17px); font-weight:580; color:var(--muted); }
+.route-weather-heading h3 b { color:inherit; margin-inline-start:3px; }
+#main .route-weather-heading .weather-report-button {
+ border:0; background:transparent; color:var(--blue); box-shadow:none; padding:1px 3px; min-height:24px; font-size:12px;
+}
+#main .route-weather-heading .weather-report-button:hover { text-decoration:underline; }
+#main .route-weather { padding:0; gap:5px; border:0; backdrop-filter:none; background:none; }
+.route-weather-conditions { display:flex; align-items:center; flex-wrap:wrap; gap:3px 8px; min-width:0; }
+.route-weather-icon { line-height:1; font-size:clamp(18px,3.8cqi,32px); color:rgb(var(--theme-rgb)); }
+.route-weather-conditions strong { font-size:clamp(15px,3.6cqi,29px); font-variant-numeric:tabular-nums; line-height:1.18; }
+.route-weather-label { color:var(--muted); font-size:clamp(11px,1.48cqi,14px); overflow-wrap:anywhere; }
+.route-weather .weather-category { padding:0; border:0; font-size:10px; }
+.route-weather-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px 6px; margin:0; }
+.route-weather-metrics dt,.route-weather-note,.route-weather-message { color:var(--muted); font-size:11px; line-height:1.2; overflow-wrap:anywhere; }
+.route-weather-metrics dd { margin:2px 0 0; font-size:clamp(11px,1.7cqi,15px); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.route-weather-note.is-aging,.route-weather-message[data-state="error"] { color:#ffdc9b; }
+.route-weather-message { display:grid; align-items:center; min-height:37px; }
+.route-weather-message[data-state="loading"] { color:var(--blue); }
+.weather-dialog-header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.weather-dialog-header h2 { margin:0; }
+body dialog[data-layout="flight-weather"] { width:min(744px,calc(100vw - 24px)); overflow:auto; }
+
+#main .flight-summary-facts { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
+#main .flight-summary-facts > div {
+ display:grid; position:static; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:7px;
+ min-width:0; min-height:0; padding:clamp(6px,1.25cqi,13px); background:var(--control-glass); border:1px solid var(--glass-border);
+}
+#main .flight-summary-facts svg { display:block; position:static; width:clamp(16px,2.8cqi,25px); height:clamp(16px,2.8cqi,25px); }
+#main .flight-summary-facts dt { padding:0; font-size:clamp(10px,1.5cqi,13px); line-height:1.18; overflow-wrap:anywhere; }
+#main .flight-summary-facts dd { font-size:clamp(12px,2.05cqi,20px); line-height:1.2; overflow-wrap:anywhere; }
+#main .flight-summary-facts .flight-fact-note { color:var(--muted); font-size:clamp(10px,1.5cqi,13px); font-weight:500; }
+.flight-summary-edit { justify-content:flex-end; }
+.flight-summary .flight-details,.flight-summary .flight-status-bar { margin-top:0; }
+
+@media (min-width:1320px) and (min-height:820px) {
+ .workspace main,main[data-page="home"] { max-width:1440px; padding:22px 24px 24px; }
+ main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,3fr) minmax(255px,1fr); gap:16px; }
+ main[data-page="home"] .dashboard-grid > .dashboard-latest { padding:22px; gap:18px; }
+ .flight-detail-panels { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+ .airport-grid { grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr); }
+ body dialog[data-layout="flight"]:has([data-planning]) { width:min(1140px,calc(100% - 24px)); }
+}
+@media (max-width:1100px), (max-height:740px) {
+ main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,2.16fr) minmax(177px,1fr); }
+ main[data-page="home"] .dashboard-grid > .flight-summary { gap:7px; padding:9px; }
+ main[data-page="home"] .flight-summary-number { font-size:clamp(25px,6cqi,35px); }
+ .flight-summary-heading { gap:4px; }
+ .route-weather-grid { padding-block:4px; }
+ .route-weather-heading { gap:0 4px; }
+ #main .route-weather { gap:3px; }
+ #main .flight-summary-facts { gap:4px; }
+ #main .flight-summary-facts > div { gap:4px; padding:5px; }
+}
+@container (max-width:540px) {
+ #main .flight-summary .flight-route-summary { grid-template-columns:minmax(0,1fr) minmax(42px,.48fr) minmax(0,1fr); column-gap:5px; }
+ #main .flight-summary .route-summary-endpoint > .flight-time-stack { gap:2px 6px; }
+ .route-weather-conditions { column-gap:4px; }
+}
+@media (max-width:760px) {
+ main[data-page="home"] .dashboard-grid { grid-template-columns:minmax(0,1fr); }
+ .dashboard-secondary { grid-column:1; grid-row:auto; }
 }

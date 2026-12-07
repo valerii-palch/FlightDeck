@@ -43,12 +43,11 @@ private final class DraftReloadProbe: NSObject, WKNavigationDelegate {
 }
 
 final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
-    // Match the header height and horizontal inset in style.css.
+    // Match the header height in style.css.
     private let toolbarHeight: CGFloat = 56
-    private let toolbarInset: CGFloat = 16
     private var window: NSWindow!
     private var windowIsClosing = false
-    private let preferredContentSize = NSSize(width: 1200, height: 700)
+    private let preferredContentSize = NSSize(width: 1500, height: 900)
     private var windowedContentSize = NSSize.zero
     private var unconstrainedContentMaxSize = NSSize.zero
     private var windowedFrame: NSRect?
@@ -161,6 +160,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none
+        window.toolbar = NSToolbar(identifier: "FlightDeck.WindowToolbar")
+        window.toolbarStyle = .unified
         window.contentView = webView
         unconstrainedContentMaxSize = window.contentMaxSize
         window.contentMinSize = windowedContentSize
@@ -413,9 +414,12 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) {
+        alignNativeToolbar()
         if densityTesting {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                self.captureTestSnapshot("density-mac-fullscreen") { self.window.toggleFullScreen(nil) }
+                self.verifyToolbarAxis {
+                    self.captureTestSnapshot("density-mac-fullscreen") { self.window.toggleFullScreen(nil) }
+                }
             }
             return
         }
@@ -426,11 +430,18 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         alignNativeToolbar()
     }
 
+    private func nativeCaptionCenter() -> CGFloat? {
+        guard !window.styleMask.contains(.fullScreen),
+              let close = window.standardWindowButton(.closeButton), close.superview != nil else { return nil }
+        let point = close.convert(NSPoint(x: close.bounds.midX, y: close.bounds.midY), to: webView)
+        return webView.isFlipped ? point.y - webView.bounds.minY : webView.bounds.maxY - point.y
+    }
+
     private func alignNativeToolbar() {
-        guard !windowIsClosing else { return }
-        // Standard buttons remain inside AppKit's own titlebar and hit-test bounds.
-        // Moving only their frames below that view made visible buttons unclickable.
-        webView.evaluateJavaScript("document.documentElement.dataset.nativeToolbar = '';")
+        guard !windowIsClosing, let window, window.contentView != nil else { return }
+        // Follow AppKit's title bar geometry so its buttons keep their native hit targets.
+        let center = (nativeCaptionCenter() ?? toolbarHeight / 2) / webView.pageZoom
+        webView.evaluateJavaScript("document.documentElement.style.setProperty('--caption-center', '\(center)px')")
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -452,13 +463,15 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
     private func reviewDensity(_ sizeIndex: Int = 0, _ viewIndex: Int = 0) {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let fullViews = ["home","center","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
-        let views = sizeIndex < 2 ? fullViews : ["home","planner","loading","loading-a350","loading-b777","settings","login","theme-morning","theme-day","theme-evening","theme-night"]
+        let fullViews = ["home","center","flight-weather","journal","fleet","fleet-a350","fleet-b777","aircraft","airports","airport","airport-form","pilot","profile-name","photo-crop","settings","planner","actual","loading","loading-a350","loading-b777","review","edit","draft","stage","fuel","stand","diversion","delete","backup","clear-flights","clear-airports","conflict","replacement","update","calendar","notice","login","splash","tour-0","tour-1","tour-2","tour-3","tour-4","empty-home","empty-journal","large-journal","pilot-achievements","center-stages","feedback","return-prompt","continuation","continuation-actual","home-scheduled","home-active","home-diversion","theme-morning","theme-day","theme-evening","theme-night","suite"]
+        let views = sizeIndex < 2 ? fullViews : ["home","center","flight-weather","planner","loading","loading-a350","loading-b777","settings","login","theme-morning","theme-day","theme-evening","theme-night"]
         if sizeIndex == 3 {
             lockWindowedSize()
             densityNativeFrame = window.frame
             webView.evaluateJavaScript("if(tourRoot)finishTour();if(byId('dialog').open)byId('dialog').close();closeCalendar();prepareDensityReview('ru');") { _, _ in
-                self.captureTestSnapshot("density-mac-fixed") { self.window.toggleFullScreen(nil) }
+                self.verifyToolbarAxis {
+                    self.captureTestSnapshot("density-mac-fixed") { self.window.toggleFullScreen(nil) }
+                }
             }
             return
         }
@@ -466,7 +479,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         if viewIndex == 0 {
             window.contentMinSize = .zero
             window.contentMaxSize = unconstrainedContentMaxSize
-            window.setContentSize([NSSize(width: 1200, height: 700), NSSize(width: 960, height: 700), NSSize(width: 800, height: 600)][sizeIndex])
+            window.setContentSize([NSSize(width: 1500, height: 900), NSSize(width: 960, height: 700), NSSize(width: 800, height: 600)][sizeIndex])
         }
         do {
             let script = try String(contentsOf: root.appendingPathComponent("tests/density-check.js"), encoding: .utf8)
@@ -485,9 +498,28 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             }
         } catch { densityLog("ERROR \(error)"); exit(1) }
     }
+    private func verifyToolbarAxis(then completion: @escaping () -> Void) {
+        let expected = Double(nativeCaptionCenter() ?? toolbarHeight / 2)
+        webView.evaluateJavaScript("""
+        [...document.querySelectorAll('.window-brand, #utcClock, .window-right .icon-button')].map(element => {
+          const box = element.getBoundingClientRect(); return box.top + box.height / 2;
+        })
+        """) { result, _ in
+            let centers = result as? [Double] ?? []
+            let aligned = centers.count == 3 && centers.allSatisfy { abs($0 - expected) < 1.5 }
+            let nativeOnly = self.window.standardWindowButton(.closeButton) != nil
+            self.densityLog("NATIVE toolbar aligned=\(aligned) axis=\(expected) centers=\(centers) native=\(nativeOnly)")
+            if !aligned || !nativeOnly { self.densityFailed = true }
+            completion()
+        }
+    }
+
     private func finishDensityReview() {
         let restored = abs(window.frame.width - densityNativeFrame.width) < 2 && abs(window.frame.height - densityNativeFrame.height) < 2
         let fixed = window.contentMinSize == window.contentMaxSize
+        let fits = window.screen?.visibleFrame.insetBy(dx: -1, dy: -1).contains(window.frame) ?? false
+        if !fits { densityFailed = true }
+        densityLog("NATIVE window fits=\(fits)")
         densityLog("NATIVE fullscreen restored=\(restored) fixed=\(fixed) zoom=\(windowShouldZoom(window, toFrame: .zero))")
         window.performMiniaturize(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
@@ -829,7 +861,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         guard index < 2 else { verifyLayout(); return }
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
-        window.setContentSize(NSSize(width: index == 0 ? 960 : 1400, height: index == 0 ? 700 : 900))
+        window.setContentSize(NSSize(width: index == 0 ? 960 : 1500, height: index == 0 ? 700 : 900))
         do {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             let script = try String(contentsOf: root.appendingPathComponent("tests/flight-updates-check.js"), encoding: .utf8)
@@ -865,7 +897,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             else { verifyNativeControls() }
             return
         }
-        let width = index < 4 ? 960 : 1400
+        let width = index < 4 ? 960 : 1500
         print("CHECK: layout \(themes[index % 4]) at \(width)px")
         window.contentMinSize = .zero
         window.contentMaxSize = NSSize(width: 2000, height: 1400)
@@ -915,7 +947,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             }
             return
         }
-        for size in [NSSize(width: 960, height: 760), NSSize(width: 1400, height: 900)] {
+        for size in [NSSize(width: 960, height: 760), NSSize(width: 1500, height: 900)] {
             window.setContentSize(size)
             for scale in [1.0, 1.25, 2.0] {
                 webView.pageZoom = scale

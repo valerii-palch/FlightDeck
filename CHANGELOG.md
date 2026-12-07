@@ -1,5 +1,17 @@
 # История выпусков
 
+## v0.6.6
+
+- Главная и подробности рейса показывают маршрут, статус, прогресс и время вылета и прилёта в общей компоновке.
+- Погода по обоим аэропортам собрана в две компактные области. Исходные сводки можно открыть, обновить и скопировать.
+- Окно рассчитано на рабочую область 1500×900 и подстраивается под меньшие экраны. В macOS выровнена верхняя панель, в Windows слева появилась стеклянная кнопка закрытия.
+
+### English
+
+- Home and flight details share a layout for the route, status, progress, and departure and arrival times.
+- Airport weather appears in two compact sections. Original reports can be opened, refreshed, and copied.
+- The window uses a 1500×900 layout and adapts to smaller displays. The Mac toolbar is aligned with the native controls. On Windows, a glass close button sits on the left.
+
 ## v0.6.5
 
 - Аэропорты открываются на отдельных страницах с погодой, фото и настройками. При возврате каталог сохраняет поиск и место в списке.
