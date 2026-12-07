@@ -1,0 +1,60 @@
+name: Check desktop journal edge cases
+on:
+  push:
+    branches: ['verify/journal/v0.7.1']
+permissions:
+  contents: read
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the UI and exercise the existing synthetic harness in Chrome
+        run: |
+          python3 FlightDesk/build-web.py
+          npm install --prefix "$RUNNER_TEMP/journal" --no-save --no-audit --no-fund playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/journal/node_modules"
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+            try {
+              const ui=await browser.newPage();
+              await ui.route(/^https?:/,r=>r.abort());
+              await ui.goto('file://'+path.resolve('FlightDesk/FlightDesk.html'));
+              await ui.addScriptTag({path:'tests/density-check.js'});
+              const notes=fs.readFileSync('CHANGELOG.md','utf8').split('## v0.7.1\n')[1].split('\n## v')[0].trim();
+              for (const [width,height] of [[1500,900],[960,700]]) {
+                await ui.setViewportSize({width,height});
+                for (const language of ['ru','en']) {
+                  const result=await ui.evaluate(({language,notes})=>{
+                    prepareDensityReview(language);
+                    const noteList=document.createElement('div');
+                    renderReleaseNotes(noteList,notes);
+                    const notesOk=[...noteList.querySelectorAll('li')].every(item=>/[а-яё]/i.test(item.textContent)===(language==='ru'))&&noteList.querySelectorAll('li').length===7;
+                    data.airports.push({icao:'ZZXZ',cityRu:'Аэропорт города с очень длинным названием',cityEn:'A city with an exceptionally long name',name:'Test',timezone:'Asia/Sakhalin'});
+                    const root={...densityFlight,status:'Уход на запасной',diversionAirport:'ZZXZ',pax:180};
+                    const next={dep:'ZZXZ',arr:root.arr,date:root.date,std:'19:00',sta:'21:00',atd:'19:05',type:'Перегоночный',pax:0,status:'Вылетел'};
+                    const cases=[{...densityFlight},root,{...root,continuation:next},{...root,continuation:{...next,status:'Выполнен',ata:'21:15'}}];
+                    return {notesOk,rows:cases.map((f,i)=>{
+                      data.flights=[f];page='journal';render();
+                      const table=document.querySelector('.flight-board'),row=table.querySelector('tbody tr'),cities=[...row.querySelectorAll('.board-city')];
+                      const place=row.querySelectorAll('.board-place')[1],former=place.querySelector('.board-original del');
+                      return {one:table.querySelectorAll('tbody tr').length===1,alignment:Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<=1,
+                        wrap:cities.every(c=>c.scrollWidth<=c.clientWidth+1),noOverflow:table.getBoundingClientRect().right<=innerWidth+1,
+                        airport:!i||i!==1?former===null:place.querySelector('.board-route').textContent.trim()==='ZZXZ'&&former?.textContent===airportCity(root.arr)&&!former.querySelector('.code')};
+                    })};
+                  },{language,notes});
+                  assert.ok(result.notesOk);
+                  for(const row of result.rows)assert.ok(Object.values(row).every(Boolean),JSON.stringify({width,language,row}));
+                  console.log('PASS',width,height,language,'four states, long city, missing IATA, original city and codes, bilingual notes');
+                }
+              }
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
