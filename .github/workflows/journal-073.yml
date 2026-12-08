@@ -1,0 +1,60 @@
+name: Check desktop journal edge cases
+on:
+  push:
+    branches: ['verify/journal/v0.7.3']
+permissions:
+  contents: read
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build the UI and exercise the existing synthetic harness in Chrome
+        run: |
+          python3 FlightDesk/build-web.py
+          npm install --prefix "$RUNNER_TEMP/journal" --no-save --no-audit --no-fund playwright-core@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/journal/node_modules"
+          node <<'JS'
+          const {chromium}=require('playwright-core');
+          const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
+            try {
+              const ui=await browser.newPage();
+              await ui.route(/^https?:/,r=>r.abort());
+              await ui.goto('file://'+path.resolve('FlightDesk/FlightDesk.html'));
+              await ui.addScriptTag({path:'tests/density-check.js'});
+              for(const [width,height] of [[1500,900],[960,700]]){
+                await ui.setViewportSize({width,height});
+                for(const language of ['ru','en']){
+                  for(const view of ['diversion-journal','diversion-history','home-full-route','completed-badges']){
+                    const result=await ui.evaluate(async ({language,view})=>{
+                      prepareDensityReview(language);return await densityView(view);
+                    },{language,view});
+                    assert.deepEqual(result.failures,[],JSON.stringify(result));
+                  }
+                  await ui.evaluate(()=>{
+                    const r={...densityFlight,dep:'HEGN',arr:'UUEE',date:'2026-12-06',std:'20:50',atd:'21:23',sta:'04:25',
+                      staDate:'2026-12-07',ata:'03:43',ataDate:'2026-12-07',status:'Уход на запасной',diversionAirport:'USPP',
+                      continuation:{date:'2026-12-07',std:'04:25',sta:'04:25',atd:'05:29',ata:'07:42',status:'Выполнен'}};
+                    data.flights=[r];page='journal';daylightPreference='morning';updateDaylight();render();
+                    const group=document.querySelector('tbody.board-linked'),rows=[...group.rows];
+                    if(group.dataset.arrival!=='late'||rows.length!==2||group.querySelectorAll('button[data-flight]').length!==1)
+                      throw Error('Expected the yellow two-leg group from the mockup');
+                    const origins=rows.map(row=>row.cells[1].querySelector('.board-route').textContent.trim());
+                    if(!origins[0].includes('USPP')||!origins[1].includes('HEGN')||rows[0].cells[0].textContent.includes('06.12.2026'))
+                      throw Error('Leg order or date differs from the mockup');
+                    if(!getComputedStyle(group).backgroundImage.startsWith('linear-gradient')||rows.some(row=>getComputedStyle(row).backgroundImage!=='none'))
+                      throw Error('Expected one uninterrupted group gradient');
+                  });
+                  if(language==='ru')console.log('FLIGHTDECK_REVIEW '+width+' '+(await ui.screenshot({type:'jpeg',quality:42})).toString('base64'));
+                  console.log('PASS',width,height,language,'grouped journal, completed edits, date rollover, missing IATA and badges');
+                }
+              }
+            } finally {await browser.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
