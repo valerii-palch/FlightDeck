@@ -513,9 +513,16 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
                 isARepeat: repeated, keyCode: code) else { exit(1) }
             NSApp.sendEvent(event)
         }
-        func until(_ condition: () -> Bool) async {
-            for _ in 0..<100 { if condition() { return }; await pause(75) }
-            fputs("Window transition timed out in shortcut test\n", stderr); exit(1)
+        func until(_ transition: String, _ condition: () -> Bool) async {
+            for _ in 0..<200 { if condition() { return }; await pause(75) }
+            fputs("Shortcut test timed out: \(transition) (visible=\(window.isVisible), key=\(window.isKeyWindow), fullscreen=\(window.styleMask.contains(.fullScreen)), transitioning=\(changingFullScreen), closing=\(windowIsClosing))\n", stderr)
+            exit(1)
+        }
+        func enterFullScreen() async {
+            if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+            await until("enter fullscreen") {
+                self.window.styleMask.contains(.fullScreen) && !self.changingFullScreen && self.window.isKeyWindow
+            }
         }
         do {
             NSApp.activate(ignoringOtherApps: true)
@@ -527,17 +534,17 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             byId('editForm').elements.number.focus();byId('editForm').elements.number.value='731';
             byId('editForm').elements.number.dispatchEvent(new Event('input',{bubbles:true}));true
             """)
-            if fullscreen { window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900) }
+            await until("focus initial window") { self.window.isKeyWindow }
+            if fullscreen { await enterFullScreen() }
             send(.keyDown, "w", 13)
-            await until { self.windowIsClosing && !self.window.isVisible && !self.changingFullScreen }
+            await until("close with Command-W") { self.windowIsClosing && !self.window.isVisible && !self.changingFullScreen }
             guard !window.isMiniaturized else { fputs("Command-W minimized the window\n",stderr); exit(1) }
+            NSApp.activate(ignoringOtherApps: true)
             _ = applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
-            await until { self.window.isVisible && !self.windowIsClosing }
+            await until("focus reopened window") { self.window.isVisible && self.window.isKeyWindow && !self.windowIsClosing }
             let retained = try await webView.evaluateJavaScript("page==='planner' && byId('editForm').elements.number.value==='731'")
             guard retained as? Bool == true else { exit(1) }
-            if fullscreen && !window.styleMask.contains(.fullScreen) {
-                window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900)
-            }
+            if fullscreen { await enterFullScreen() }
             let focused = try await webView.evaluateJavaScript("byId('editForm').elements.number.focus(); document.activeElement===byId('editForm').elements.number")
             guard focused as? Bool == true else { fputs("Planner input did not receive focus\n",stderr); exit(1) }
             shortcutQuitKeyDown = ProcessInfo.processInfo.systemUptime
