@@ -1835,6 +1835,11 @@ dialog[data-layout="update"] .release-details { padding:18px; border:1px solid v
 .flight-board .board-linked[data-arrival="late"] { --group-edge:#ffc875; --group-glow:#f6bf5861; }
 .flight-board .board-linked[data-arrival="on-time"] { --group-edge:#83d9b2; --group-glow:#46d4a84e; }
 .flight-board .board-linked tr[class] { background:none; }
+.flight-board .board-linked .board-time > * { min-width:0; max-width:100%; white-space:normal; }
+.board-dated-clock { display:inline-flex; flex-wrap:wrap; gap:0 4px; align-items:baseline; }
+.board-clock-date { font-size:clamp(9px,1.08vw,12px); letter-spacing:-.02em; }
+.flight-board .board-linked .flight-kind { font-size:clamp(10px,1.08vw,13px); overflow:visible; overflow-wrap:anywhere; }
+.board-leg-type { display:block; }
 .flight-board .board-linked .board-group-action { vertical-align:middle; }
 .flight-board .board-linked .board-original {
  margin:0 0 2px; font-size:11px; line-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;

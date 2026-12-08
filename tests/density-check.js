@@ -167,7 +167,7 @@ async function checkDiversions(view){
  data.flights=[waiting];page='journal';render();
  const group=document.querySelector('.flight-board tbody.board-linked'),rows=[...group.rows];
  check(group.dataset.arrival==='neutral','awaiting onward flight is neutral');
- check(rows.map(row=>row.querySelector('.flight-kind').textContent.split(' · ')[0]).join('/')===
+ check(rows.map(row=>row.querySelector('.flight-kind span').textContent).join('/')===
   [3,2,1].map(n=>tr('Участок')+' '+n).join('/'),'newest leg first with flight-order numbering');
  const action=group.querySelector('.board-group-action'),arrow=action.querySelector('button');
  check(group.querySelectorAll('button[data-flight]').length===1&&action.rowSpan===3,'one arrow spans all legs');
@@ -222,6 +222,10 @@ async function reviewCompletedRoute(view){
  for(const date of ['2026-12-06','2026-12-07']){
   journalDate=date;render();
   check(board().rows.length===2,'date filter retains both legs across midnight');
+  for(const stamp of board().querySelectorAll('.board-dated-clock > span')){
+   const text=document.createRange();text.selectNodeContents(stamp);
+   check(text.getBoundingClientRect().right<=stamp.closest('td').getBoundingClientRect().right+1,'overnight date and time fit within the journal cell');
+  }
  }
  journalDate='';
  for(const [ata,expected] of [['03:48','on-time'],['03:49','late'],['','neutral']]){
