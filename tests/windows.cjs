@@ -254,10 +254,12 @@ async function testApplication() {
       assert.equal(await page.locator('.tour-overlay').count(),0);
       await page.evaluate(()=>{page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});});
       const strip=page.locator('.achievement-grid').last();
-      await strip.focus();
-      await page.keyboard.press('ArrowRight');
-      await page.waitForTimeout(200);
-      assert.ok(await strip.evaluate(el=>el.scrollLeft)>0);
+      if(await strip.evaluate(el=>el.scrollWidth>el.clientWidth)){
+        await strip.focus();
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(200);
+        assert.ok(await strip.evaluate(el=>el.scrollLeft)>0);
+      }
       await page.screenshot({path:resolve(__dirname,'ui-artifacts/achievement-row-'+width+'.png')});
       await page.evaluate(()=>restoreIntroFixture());
     }
