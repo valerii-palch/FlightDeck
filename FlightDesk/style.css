@@ -1837,6 +1837,7 @@ dialog[data-layout="update"] .release-details { padding:18px; border:1px solid v
 .flight-board .board-linked tr[class] { background:none; }
 .flight-board .board-linked .board-time > * { min-width:0; max-width:100%; white-space:normal; }
 .board-dated-clock { display:inline-flex; flex-wrap:wrap; gap:0 4px; align-items:baseline; }
+.board-time del .board-dated-clock > span { text-decoration:line-through; }
 .board-clock-date { font-size:clamp(9px,1.08vw,12px); letter-spacing:-.02em; }
 .flight-board .board-linked .flight-kind { font-size:clamp(10px,1.08vw,13px); overflow:visible; overflow-wrap:anywhere; }
 .board-leg-type { display:block; }
