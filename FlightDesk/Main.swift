@@ -61,7 +61,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let appUpdater = AppUpdater()
     private let densityTesting = CommandLine.arguments.contains("--ui-density-test")
     private let shortcutTest = CommandLine.arguments.contains("--shortcut-test")
-    private var expectedShortcutQuit = false
+    private var shortcutQuitKeyDown: TimeInterval?
     private let testing = CommandLine.arguments.contains("--shortcut-test") || CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test")
     private var stateURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -225,6 +225,13 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         guard webView != nil else { return .terminateNow }
         guard !waitingForDraftOnQuit else { return .terminateLater }
         waitingForDraftOnQuit = true
+        if shortcutTest {
+            let age = shortcutQuitKeyDown.map { ProcessInfo.processInfo.systemUptime - $0 }
+            guard let age, age < 0.9 else {
+                fputs("Command-Q did not start immediately after a short key press\n",stderr)
+                exit(1)
+            }
+        }
         flushPlannerDraft {
             sender.reply(toApplicationShouldTerminate: true)
         }
@@ -533,9 +540,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             }
             let focused = try await webView.evaluateJavaScript("byId('editForm').elements.number.focus(); document.activeElement===byId('editForm').elements.number")
             guard focused as? Bool == true else { fputs("Planner input did not receive focus\n",stderr); exit(1) }
-            expectedShortcutQuit = true
+            shortcutQuitKeyDown = ProcessInfo.processInfo.systemUptime
             send(.keyDown,"q",12)
-            guard waitingForDraftOnQuit else { fputs("Command-Q did not start quit on key down\n",stderr); exit(1) }
             send(.keyUp,"q",12)
             await pause(5000)
             fputs("Command-Q failed to terminate\n",stderr); exit(1)
@@ -544,8 +550,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     func applicationWillTerminate(_ notification: Notification) {
         if shortcutTest {
-            guard expectedShortcutQuit else { fputs("Premature shortcut termination\n",stderr); exit(1) }
-            print("PASS: Command-W closed and reopened the window with the draft intact, Command-Q began quitting on key down")
+            guard shortcutQuitKeyDown != nil && waitingForDraftOnQuit else { fputs("Premature shortcut termination\n",stderr); exit(1) }
+            print("PASS: Command-W closed and reopened the window with the draft intact, a short Command-Q started quit immediately")
         }
     }
 
@@ -766,8 +772,8 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           check(byId('cloudLogout') && !document.querySelector('[data-action=clear-journal]'), 'profile actions');
           document.querySelector('[data-action=settings]').click();
           const settings = byId('dialog');
-          check(!settings.querySelector('input') && settings.querySelector('[data-action=clear-journal]'), 'settings actions');
-          check(settings.querySelector('[data-action=update]')?.closest('fieldset')?.querySelector('legend')?.textContent==='Обновления', 'separate update settings');
+          check(settings.querySelectorAll('input[name=themePreference]').length===5 && settings.querySelector('[data-action=clear-journal]'), 'settings actions and themes');
+          check(settings.querySelector('[data-action=update]')?.closest('.settings-list-section')?.querySelector('h3')?.textContent==='Обновления', 'separate update settings');
           settings.close();
           document.querySelector('[data-action=profile-name]').click();
           const profileForm = byId('profileNameForm');

@@ -62,8 +62,9 @@ async function testApplication() {
       render();
     });
     await page.locator('[data-action=settings]').click();
-    assert.equal(await page.locator('#dialog input').count(), 0);
-    assert.equal(await page.locator('#dialog fieldset').filter({ has: page.locator('[data-action=update]') }).locator('legend').textContent(), 'Обновления');
+    assert.equal(await page.locator('#dialog input[name=themePreference]').count(), 5);
+    assert.equal(await page.locator('#dialog input[name=themePreference]:checked').inputValue(), 'auto');
+    assert.equal(await page.locator('#dialog .settings-list-section').filter({ has: page.locator('[data-action=update]') }).locator('h3').textContent(), 'Обновления');
     await page.locator('#dialog [data-action=close]').first().click();
     await page.locator('#dialog').waitFor({ state: 'hidden' });
 
