@@ -154,7 +154,13 @@ function boardRow(root,f,date,index,groupSize=0) {
   '<strong class="board-city">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span></td>';
  const time=(planned,actual,estimated=false)=>{
   const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
-  const clock=stamp=>Number.isFinite(stamp)?(new Date(stamp).toISOString().slice(0,10)===date?formatTime(stamp,date):displayMoment(stamp)):'—';
+  const clock=stamp=>{
+   if(!Number.isFinite(stamp))return '—';
+   const iso=new Date(stamp).toISOString(),day=iso.slice(0,10);
+   if(day===date)return formatTime(stamp,date);
+   if(!segment)return displayMoment(stamp);
+   return '<span class="board-dated-clock"><span class="board-clock-date">'+displayDate(day)+'</span> <span>'+iso.slice(11,16)+'</span></span>';
+  };
   const plan=changed?'<del>'+clock(planned)+'</del>':segment&&Number.isFinite(actual)?'<span class="muted">'+clock(planned)+'</span>':'';
   return '<span class="board-time">'+plan+
    '<strong class="'+actualTimeTone(planned,actual,estimated)+'">'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+
@@ -174,7 +180,7 @@ function boardRow(root,f,date,index,groupSize=0) {
  return '<tr class="'+color+'"><td>'+time(t.scheduledDeparture,preflightStatuses.includes(f.status)?NaN:t.actualDeparture)+'</td>'+
   place(f.dep,tr('Отправление'))+place(f.arr,tr('Назначение'),original)+arrival+
   '<td><strong>'+flightNumber(root)+'</strong>'+
-  '<small class="flight-kind">'+esc(segment?tr('Участок')+' '+(index+1)+' · '+tr(flightType(f)):tr(flightType(f)))+'</small></td>'+
+  '<small class="flight-kind">'+(segment?'<span>'+tr('Участок')+' '+(index+1)+'</span><span class="board-leg-type">'+esc(tr(flightType(f)))+'</span>':esc(tr(flightType(f))))+'</small></td>'+
   '<td class="board-aircraft"><span class="aircraft-model">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td>'+
   '<td><div class="flight-badges">'+badges+'</div></td>'+arrow+'</tr>';
 }
