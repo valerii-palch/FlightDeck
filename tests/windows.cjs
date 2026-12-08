@@ -365,12 +365,14 @@ async function testApplication() {
       }));
       page='journal';render();
     });
-    const fills=await page.locator('.flight-board tbody tr').evaluateAll(rows=>rows.map(row=>({
-      image:getComputedStyle(row).backgroundImage,
-      color:getComputedStyle(row).backgroundColor
-    })));
+    const fills=await page.locator('.flight-board tbody tr').evaluateAll(rows=>rows.map(row=>{
+      const group=row.closest('.board-linked');
+      const surface=getComputedStyle(group||row);
+      return { image:surface.backgroundImage, color:surface.backgroundColor,
+        unified:!group||getComputedStyle(row).backgroundImage==='none' };
+    }));
     assert.ok(fills.length>=8);
-    assert.ok(fills.every(fill=>fill.image.includes('linear-gradient')&&fill.color==='rgba(0, 0, 0, 0)'));
+    assert.ok(fills.every(fill=>fill.unified&&fill.image.includes('linear-gradient')&&fill.color==='rgba(0, 0, 0, 0)'));
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/journal-statuses.png')});
     await page.evaluate(()=>{page='airports';airportCountryFilter='RU';render();});
     assert.equal(await page.locator('.airport-list button').first().getAttribute('data-airport'),'USPP');
