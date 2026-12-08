@@ -14,5 +14,5 @@ jobs:
         run: |
           python3 FlightDesk/build-web.py
           bash FlightDesk/build-mac.sh
-          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDeck --shortcut-test
-          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDeck --shortcut-test --fullscreen
+          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --shortcut-test
+          FlightDesk/FlightDeck.app/Contents/MacOS/FlightDesk --shortcut-test --fullscreen
