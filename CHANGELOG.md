@@ -1,5 +1,19 @@
 # История выпусков
 
+## v0.7.3
+
+- Участки рейса с уходом показаны в журнале от последнего к первому.
+- Цвет группы показывает, вовремя ли рейс прибыл в исходный аэропорт назначения.
+- Одна стрелка открывает историю всех участков.
+- Время нового продолжения подставляется из исходного плана прилёта.
+
+### English
+
+- Diverted flight legs appear newest first in the logbook.
+- The group colour shows whether the flight reached its original destination on time.
+- One arrow opens the history of all flight legs.
+- New onward legs start with the original scheduled arrival time.
+
 ## v0.7.2
 
 - Участки рейса снова видны в журнале, а полный маршрут — на главной.
