@@ -218,7 +218,7 @@ async function reviewCompletedRoute(view){
  check(board().dataset.arrival==='on-time'&&board().rows[0].querySelector('.badge.late')&&
   board().rows[1].querySelector('.badge.diverted'),'early group can have late and diverted leg badges');
  check(board().rows[0].cells[3].textContent.includes('07.12.2026'),'cross-midnight timestamp keeps its date');
- Object.assign(restored.continuation,{date:'2026-12-07',std:'00:05',atd:'00:15'});
+ Object.assign(restored.continuation,{date:'2026-12-07',std:'00:05',atd:'00:15',atdDate:'2026-12-07'});
  for(const date of ['2026-12-06','2026-12-07']){
   journalDate=date;render();
   check(board().rows.length===2,'date filter retains both legs across midnight');
