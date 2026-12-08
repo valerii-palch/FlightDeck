@@ -988,7 +988,17 @@ document.addEventListener('click',e=>{
  if(d.airportCard)openAirportCard(d.airportCard,b);
  if(d.action==='airport-back')closeAirportPage();
  if(d.action==='flight-weather')openFlightWeather(b);
- if(d.flight){const f=summaryFlights().find(f=>f.id===d.flight);if(f){explicitAircraft=true;tail=f.tail;selected=f.id;page='center';render();if(Object.hasOwn(d,'showContinuation'))byId('continuationPanel')?.focus();}}
+ if(d.flight){
+  const f=summaryFlights().find(f=>f.id===d.flight);
+  if(f){
+   explicitAircraft=true;tail=f.tail;selected=f.id;page='center';render();
+   if(Object.hasOwn(d,'showContinuation')){
+    const history=byId('continuationPanel');
+    history?.focus({preventScroll:true});
+    history?.scrollIntoView({block:'start'});
+   }
+  }
+ }
  if(d.nextFlight)advanceFlight(d.nextFlight);
  if(d.nextStage)advanceStage(d.nextStage);
  if(d.stage) editStage(d.stage);
