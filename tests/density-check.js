@@ -13,6 +13,7 @@ function prepareDensityReview(language='ru') {
  const weatherDate=new Date().toISOString(),weatherToken=weatherDate.slice(8,10)+weatherDate.slice(11,13)+weatherDate.slice(14,16);
  aviationWeather.request=async(product,ids)=>ids.map(icaoId=>product==='metar'?{icaoId,obsTime:Date.now()/1000,rawOb:`METAR ${icaoId} ${weatherToken}Z 24008KT 9999 SCT030 05/02 Q1018`,temp:5,wdir:240,wspd:8,visib:'6+',altim:1018,clouds:[{cover:'SCT',base:3000}]}:{icaoId,issueTime:new Date().toISOString(),validTimeFrom:Date.now()/1000-3600,validTimeTo:Date.now()/1000+86400,rawTAF:`TAF ${icaoId} ${weatherToken}Z 0612/0712 24008KT 9999 SCT030`});
  page='home';render();byId('splash').classList.add('ready');byId('splash').setAttribute('aria-hidden','true');byId('accessGate').hidden=true;
+ document.querySelector('.shell').inert=false;
  window.densityFlight=f;
 }
 async function densityView(name) {
