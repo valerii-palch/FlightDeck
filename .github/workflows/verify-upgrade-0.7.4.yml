@@ -1,0 +1,118 @@
+name: Verify FlightDeck 0.7.4 upgrade
+on:
+  push:
+    branches: ['verify/upgrade/v0.7.4']
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.7.3
+      - name: Check latest with the 0.7.3 updater and install the verified package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/flightdeck-upgrade"
+          mkdir -p "$work/074"
+          gh release download v0.7.3 --dir "$work" --pattern 'FlightDeck-macOS-0.7.3.pkg'
+          gh release download v0.7.4 --dir "$work/074" --pattern 'FlightDeck-macOS-0.7.4.pkg' --pattern 'macos-update.json'
+          sudo installer -pkg "$work/FlightDeck-macOS-0.7.3.pkg" -target /
+          installed=/Applications/FlightDeck.app/Contents/Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$installed")" = 0.7.3
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$installed")" = 74
+          probe="$work/UpgradeProbe.app/Contents"
+          mkdir -p "$probe/MacOS"
+          cp "$installed" "$probe/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Set CFBundleExecutable UpgradeProbe' "$probe/Info.plist"
+          cat > "$work/Probe.swift" <<'SWIFT'
+          import AppKit
+          @main struct Probe {
+              @MainActor static func main() async {
+                  let updater = AppUpdater()
+                  let version = await withCheckedContinuation { continuation in
+                      updater.status = { state in
+                          if state != "checking" { fputs("Updater status: \(state)\n", stderr); exit(1) }
+                      }
+                      updater.available = { version, notes in
+                          guard notes.contains("### English"), notes.contains("На главной виден весь маршрут") else { exit(2) }
+                          continuation.resume(returning: version)
+                      }
+                      updater.check()
+                  }
+                  guard version == "0.7.4" else { exit(3) }
+                  print("PASS: the production 0.7.3 updater discovers 0.7.4 through the signed latest manifest")
+              }
+          }
+          SWIFT
+          swiftc -parse-as-library FlightDesk/AppUpdater.swift "$work/Probe.swift" -o "$probe/MacOS/UpgradeProbe"
+          "$probe/MacOS/UpgradeProbe"
+          swift tools/sign-update.swift verify "$work/074/FlightDeck-macOS-0.7.4.pkg" "$work/074/macos-update.json"
+          sudo installer -pkg "$work/074/FlightDeck-macOS-0.7.4.pkg" -target /
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$installed")" = 0.7.4
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$installed")" = 75
+          codesign --verify --deep --strict /Applications/FlightDeck.app
+          lipo /Applications/FlightDeck.app/Contents/MacOS/FlightDesk -verify_arch x86_64 arm64
+          echo 'PASS: signed 0.7.4 universal package installed over the real 0.7.3 installation'
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install published 0.7.3 and accept the update from its own update dialog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'fd-upgrade'
+          New-Item -ItemType Directory -Force $scratch | Out-Null
+          gh release download v0.7.3 --dir $scratch --pattern 'FlightDeck-0.7.3-Windows-Setup.exe'
+          $install = Start-Process (Join-Path $scratch 'FlightDeck-0.7.3-Windows-Setup.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'Baseline install failed' }
+          Get-Process -Name FlightDeck -ErrorAction SilentlyContinue | Stop-Process -Force
+          Set-Location $scratch
+          npm install --no-audit --no-fund --no-save playwright-core@1.62.1
+          @'
+          const assert=require('node:assert/strict');
+          const path=require('node:path');
+          const {_electron}=require('playwright-core');
+          (async()=>{
+            const exe=path.join(process.env.LOCALAPPDATA,'Programs','FlightDeck','FlightDeck.exe');
+            const profile=path.join(process.env.RUNNER_TEMP,'flightdeck-upgrade-profile');
+            const app=await _electron.launch({executablePath:exe,args:['--user-data-dir='+profile],timeout:30000});
+            try {
+              assert.equal(await app.evaluate(({app})=>app.getVersion()),'0.7.3');
+              const page=await app.firstWindow();
+              await page.waitForFunction(()=>typeof openApplicationUpdate==='function');
+              await page.evaluate(()=>openApplicationUpdate());
+              await page.waitForFunction(()=>byId('releaseVersion')?.textContent==='FlightDeck v0.7.4',{},{timeout:90000});
+              const closed=app.waitForEvent('close',{timeout:240000});
+              await page.locator('#installUpdate').click();
+              await closed;
+            } finally { await Promise.race([app.close().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,3000))]); }
+          })().catch(error=>{console.error(error);process.exit(1);});
+          '@ | Set-Content -Encoding utf8 check.cjs
+          node check.cjs
+          if ($LASTEXITCODE -ne 0) { throw 'Update dialog failed' }
+          $exe = Join-Path $env:LOCALAPPDATA 'Programs/FlightDeck/FlightDeck.exe'
+          $expected = $false
+          foreach ($n in 1..90) {
+            if (Test-Path $exe) {
+              $v = (Get-Item $exe).VersionInfo
+              if ("$($v.ProductMajorPart).$($v.ProductMinorPart).$($v.ProductBuildPart)" -eq '0.7.4') { $expected = $true; break }
+            }
+            Start-Sleep -Seconds 2
+          }
+          if (-not $expected) { throw 'Version 0.7.4 was not installed' }
+          Write-Host 'PASS: 0.7.3 accepted and installed 0.7.4 from the published update channel'
