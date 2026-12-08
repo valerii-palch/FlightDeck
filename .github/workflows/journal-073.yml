@@ -26,6 +26,7 @@ jobs:
             try {
               const ui=await browser.newPage();
               await ui.route(/^https?:/,r=>r.abort());
+              await ui.addInitScript(()=>{window.flightDeckTourCompleted=true;});
               await ui.goto('file://'+path.resolve('FlightDesk/FlightDesk.html'));
               await ui.addScriptTag({path:'tests/density-check.js'});
               for(const [width,height] of [[1500,900],[960,700]]){
