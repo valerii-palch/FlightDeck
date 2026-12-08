@@ -130,9 +130,14 @@ async function checkDiversions(view){
   check(!byId('dialog').open,'actual editor saved '+status+' '+alternateCode);
  };
  const plan=(arrival,type)=>{
+  const planned=flightTimes(root).scheduledArrival;
+  const stamp=new Date(planned).toISOString();
   document.querySelector('[data-action="continuation"]').click();
   const form=byId('editForm'),last=physicalLegs(root).at(-1);
-  check(form.elements.std.value===last.sta&&form.elements.sta.value===last.sta,'same planned instant');
+  check(form.elements.std.value===stamp.slice(11,16)&&form.elements.sta.value===stamp.slice(11,16)&&
+   form.elements.date.value===displayDate(stamp.slice(0,10))&&form.elements.staDate.value===form.elements.date.value,'same original planned instant');
+  check(form.elements.localDeparture.value===airportLocalStamp(last.arr,planned).slice(11)&&
+   form.elements.localArrival.value===airportLocalStamp(root.arr,planned).slice(11),'local times use their own airports');
   check(form.elements.dep.value===last.arr&&form.elements.arr.value===root.arr,'onward endpoints');
   if(type)field(form,'type',type);
   if(arrival)field(form,'sta',arrival);
@@ -149,8 +154,9 @@ async function checkDiversions(view){
  plan('20:00',null);check(root.continuation.type==='Перегоночный'&&root.continuation.pax===0,'ferry inherited');
  actual(null,'19:15','');actual('UHSS','19:15','06:45',true);
  check(displayRouteLeg(root).ata==='19:45'&&awaitingContinuation(root),'local landing crosses midnight');
+ check(root.continuation.std==='18:00'&&root.continuation.sta==='20:00','manual plan preserved after change of landing airport');
  const waiting=JSON.parse(JSON.stringify(root));
- plan(null,null);check(root.continuation.std==='20:00','manual plan inherited');
+ plan(null,null);check(root.continuation.std==='18:00','new leg defaults to original schedule');
  actual(null,'20:05','');actual(null,'20:05','21:00');
  check(physicalLegs(root).length===4&&flightAirborneMinutes(root)===317,'four airborne legs without ground time');
  check(transportedPassengers(data.flights)===180&&root.note==='legacy-only','final passengers and legacy note');
@@ -159,6 +165,13 @@ async function checkDiversions(view){
  if(view==='diversion-history'){byId('continuationPanel').scrollIntoView({block:'center'});return;}
  data.flights=[waiting];page='journal';render();
  const group=document.querySelector('.flight-board tbody.board-linked'),rows=[...group.rows];
+ check(group.dataset.arrival==='neutral','awaiting onward flight is neutral');
+ check(rows.map(row=>row.querySelector('.flight-kind').textContent.split(' · ')[0]).join('/')===
+  [3,2,1].map(n=>tr('Участок')+' '+n).join('/'),'newest leg first with flight-order numbering');
+ const action=group.querySelector('.board-group-action'),arrow=action.querySelector('button');
+ check(group.querySelectorAll('button[data-flight]').length===1&&action.rowSpan===3,'one arrow spans all legs');
+ const bounds=group.getBoundingClientRect(),buttonBounds=arrow.getBoundingClientRect();
+ check(Math.abs(bounds.top+bounds.height/2-buttonBounds.top-buttonBounds.height/2)<=2,'one arrow centered in group');
  check(rows.length===3&&rows[1].querySelectorAll('.board-route')[0].textContent===rows[1].querySelectorAll('.board-route')[1].textContent,'group includes same-airport leg');
  for(const row of rows){
   const cities=row.querySelectorAll('.board-city');
@@ -166,6 +179,11 @@ async function checkDiversions(view){
   check(row.querySelector('.board-original del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
  }
  journalQuery='UHSS';check(boardRows().match(/<tr class=/g)?.length===3,'alternate search returns all legs');journalQuery='';
+ arrow.click();
+ const panel=byId('continuationPanel');
+ check(page==='center'&&document.activeElement===panel&&panel.querySelectorAll('.segment-history-row').length===3&&
+  panel.textContent.includes(waiting.arr),'group arrow focuses the entire history');
+ page='journal';render();
 }
 async function reviewCompletedRoute(view){
  const check=(condition,message)=>{if(!condition)throw Error('Completed route: '+message);};
@@ -192,6 +210,38 @@ async function reviewCompletedRoute(view){
  check(root.ata==='20:07'&&root.continuation.ataDate==='2026-12-07'&&root.continuation.ata==='03:46','continued edit retains root and next day');
  const reloaded=JSON.parse(JSON.stringify(root));
  check(data.flights.length===1&&flown(reloaded)&&transportedPassengers([reloaded])===180&&flightStats([reloaded]).minutes===659,'reopened one record, final status and counts');
+ const restored=cloneEditing(reloaded);
+ restored.staDate='2026-12-07';restored.sta='03:48';restored.continuation.ata='03:47';
+ data.flights=[restored];page='journal';render();
+ const board=()=>document.querySelector('.board-linked');
+ check(board().dataset.arrival==='on-time'&&board().rows[0].querySelector('.badge.late')&&
+  board().rows[1].querySelector('.badge.diverted'),'early group can have late and diverted leg badges');
+ check(board().rows[0].cells[3].textContent.includes('07.12.2026'),'cross-midnight timestamp keeps its date');
+ Object.assign(restored.continuation,{date:'2026-12-07',std:'00:05',atd:'00:15'});
+ for(const date of ['2026-12-06','2026-12-07']){
+  journalDate=date;render();
+  check(board().rows.length===2,'date filter retains both legs across midnight');
+ }
+ journalDate='';
+ for(const [ata,expected] of [['03:48','on-time'],['03:49','late'],['','neutral']]){
+  restored.continuation.ata=ata;render();check(board().dataset.arrival===expected,'arrival tone '+(ata||'missing'));
+ }
+ restored.continuation.ata='03:47';restored.continuation.arr='USPP';render();
+ check(board().dataset.arrival==='neutral','landed at alternate does not count as final arrival');
+ delete restored.continuation.arr;
+ restored.continuation.ata='03:48';render();
+ const historyButton=board().querySelector('button[data-flight]');
+ check(board().rows.length===2&&board().querySelectorAll('button[data-flight]').length===1,'one button for two legs');
+ historyButton.click();
+ check([...byId('continuationPanel').querySelectorAll('li strong')].map(e=>e.textContent).join('/').includes(airportCity(root.dep)+' → '+airportCity('USPP')),
+  'one link opens the flight history in travel order');
+ const overnight={...restored,id:'overnight-continuation',continuation:null,sta:'00:05',ata:'20:05'};
+ overnight.staDate='2026-12-07';data.flights=[overnight];page='center';selected=overnight.id;render();editContinuation(overnight);
+ const onward=byId('editForm').elements;
+ check(onward.date.value==='07.12.2026'&&onward.staDate.value==='07.12.2026'&&onward.std.value==='00:05'&&onward.sta.value==='00:05',
+  'overnight default inherits the original arrival UTC date');
+ check(onward.localDeparture.value==='05:05'&&onward.localArrival.value==='03:05','local default uses the alternate and final zones');
+ closeFlightPlanner();selected=reloaded.id;
  reloaded.continuation.ata='03:45';data.flights=[reloaded];
  page=view==='home-full-route'?'home':'center';render();
  check(document.querySelector('.route-chain').textContent.includes('HEGN')&&document.querySelector('.route-chain [aria-current]').textContent.includes('UUEE'),'full route and highlighted last leg');

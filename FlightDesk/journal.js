@@ -115,7 +115,8 @@ function continuationPanel(f) {
  const legs=physicalLegs(f);
  const row=(leg,index)=>{
   const t=flightTimes(leg);
-  return '<li class="segment-history-row"><div><strong>'+esc(leg.dep)+' → '+esc(leg.arr)+'</strong><small>'+
+  return '<li class="segment-history-row"><div><small>'+tr('Участок')+' '+(index+1)+'</small><strong>'+
+   esc(airportCity(leg.dep)||leg.dep)+' → '+esc(airportCity(leg.arr)||leg.arr)+'</strong><small>'+esc(leg.dep)+' → '+esc(leg.arr)+'</small><small>'+
    tr(flightType(leg))+' · '+(leg.type==='Перегоночный'?tr('без пассажиров'):tr('Пассажиры')+' '+(recordedPassengerCount(leg)??'—'))+'</small>'+
    '<button type="button" class="segment-edit" data-action="edit-leg" data-leg-index="'+index+'">'+tr('Изменить участок')+'</button></div>'+
    '<div><small>'+tr('План')+' · UTC</small>'+displayMoment(t.scheduledDeparture)+' → '+displayMoment(t.scheduledArrival)+'</div>'+
@@ -123,12 +124,12 @@ function continuationPanel(f) {
    '<div class="flight-badges">'+badgeForStatus(legStatus(leg))+arrivalDifferenceBadge(legArrivalDelay(leg),'По участку')+'</div></div></li>';
  };
  return '<section id="continuationPanel" class="panel facts" tabindex="-1"><h2>'+tr('Участки рейса')+'</h2><p>'+
-  tr('Конечный пункт')+' · '+codeLabel(f.arr)+'</p><ol class="segment-history">'+legs.map(row).join('')+'</ol>'+
+  tr('Конечный пункт')+' · '+esc(airportCity(f.arr)||f.arr)+' · '+codeLabel(f.arr)+'</p><ol class="segment-history">'+legs.map(row).join('')+'</ol>'+
   (awaitingContinuation(f)?'<p>'+tr('Ожидает продолжения')+' · '+codeLabel(displayRouteLeg(f).arr)+'</p><button class="primary" data-action="continuation">'+tr('Следующий сегмент')+'</button>':'')+'</section>';
 }
 function editContinuation(f){
  if(!awaitingContinuation(f))return;
- const leg=displayRouteLeg(f),arrival=flightTimes(leg).scheduledArrival;
+ const leg=displayRouteLeg(f),arrival=flightTimes(f).scheduledArrival;
  const stamp=Number.isFinite(arrival)?new Date(arrival).toISOString():'';
  const date=stamp.slice(0,10),time=stamp.slice(11,16);
  const number=(f.number||'').trim().match(/^([A-Z]+)\s*(.*)$/i);
@@ -136,35 +137,46 @@ function editContinuation(f){
   number:number?.[2]||f.number||'',type:leg.type,date,staDate:date,std:time,sta:time,
   pax:leg.type==='Перегоночный'?0:recordedPassengerCount(leg)},null,f);
 }
-function boardRow(root,f,date,index,count) {
- const t=flightTimes(f);
+function diversionGroupTone(root) {
+ const last=root.continuation;
+ if(!last||preflightStatuses.includes(last.status)||(last.arr&&last.arr!==root.arr)||
+    (last.diversionAirport&&last.diversionAirport!==root.arr))return 'neutral';
+ const difference=arrivalDelay(root);
+ return Number.isFinite(difference)?(difference>0?'late':'on-time'):'neutral';
+}
+
+function boardRow(root,f,date,index,groupSize=0) {
+ const t=flightTimes(f),segment=groupSize>0;
  const city=code=>esc(airportCity(code));
- const place=(code,label,original='')=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
-  '<strong class="board-city">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span>'+
-  (original?'<small class="board-original"><del>'+city(original)+'</del> · '+codeLabel(original)+'</small>':'')+'</td>';
+ const original=isDiversion(f)&&f.arr!==root.arr?root.arr:'';
+ const place=(code,label,previous='')=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
+  (previous?'<small class="board-original" title="'+city(previous)+'"><del>'+city(previous)+'</del></small>':'')+
+  '<strong class="board-city">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span></td>';
  const time=(planned,actual,estimated=false)=>{
   const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
   const clock=stamp=>Number.isFinite(stamp)?(new Date(stamp).toISOString().slice(0,10)===date?formatTime(stamp,date):displayMoment(stamp)):'—';
-  return '<span class="board-time">'+(changed?'<del>'+clock(planned)+'</del>':'')+
-   '<strong class="'+actualTimeTone(planned,actual,estimated)+'">'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+(estimated?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
+  const plan=changed?'<del>'+clock(planned)+'</del>':segment&&Number.isFinite(actual)?'<span class="muted">'+clock(planned)+'</span>':'';
+  return '<span class="board-time">'+plan+
+   '<strong class="'+actualTimeTone(planned,actual,estimated)+'">'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+
+   (estimated?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
  };
  const actualArrival=t.actualArrival;
  const estimated=!Number.isFinite(actualArrival)&&Number.isFinite(t.estimatedArrival);
  const arrival=`<td class="board-arrival"><span class="board-compact-label">${tr("Прилет UTC")}</span>`+
   time(t.scheduledArrival,estimated?t.estimatedArrival:actualArrival,estimated)+'</td>';
- const segment=isDiversion(root),status=legStatus(f);
+ const status=legStatus(f);
  const difference=segment?legArrivalDelay(f):arrivalDelay(root);
  const badges=badgeForStatus(status)+arrivalDifferenceBadge(difference,segment?'По участку':'');
- const color=difference>0?'arrival-late':statusColors[status]||'';
- const label=tr('Открыть рейс')+' · '+(segment?f.dep+' → '+f.arr:flightNumber(root));
+ const color=segment?(original?'board-diverted-leg':'board-leg'):difference>0?'arrival-late':statusColors[status]||'';
+ const label=tr('Открыть рейс')+' · '+flightNumber(root);
+ const arrow=!segment||index===groupSize-1?'<td'+(segment?' class="board-group-action" rowspan="'+groupSize+'"':'')+
+  '><button data-flight="'+esc(root.id)+'"'+(segment?' data-show-continuation':'')+' aria-label="'+label+'">→</button></td>':'';
  return '<tr class="'+color+'"><td>'+time(t.scheduledDeparture,preflightStatuses.includes(f.status)?NaN:t.actualDeparture)+'</td>'+
-  place(f.dep,tr('Отправление'))+place(f.arr,tr('Назначение'),isDiversion(f)&&f.arr!==root.arr?root.arr:'')+arrival+
-  '<td>'+(index===0?'<strong>'+flightNumber(root)+'</strong>':'')+
-  '<small class="flight-kind">'+esc(segment?tr('Участок')+' '+(index+1)+' · '+tr(flightType(f)):tr(flightType(f)))+'</small>'+
-  (index===0&&count?'<small class="diversion-count">'+tr('Уходы на запасной')+' · '+count+'</small>':'')+'</td>'+
+  place(f.dep,tr('Отправление'))+place(f.arr,tr('Назначение'),original)+arrival+
+  '<td><strong>'+flightNumber(root)+'</strong>'+
+  '<small class="flight-kind">'+esc(segment?tr('Участок')+' '+(index+1)+' · '+tr(flightType(f)):tr(flightType(f)))+'</small></td>'+
   '<td class="board-aircraft"><span class="aircraft-model">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td>'+
-  '<td><div class="flight-badges">'+badges+'</div></td><td><button data-flight="'+esc(root.id)+'"'+
-  (segment?' data-show-continuation aria-label="'+esc(label)+'"':' aria-label="'+label+'"')+'>→</button></td></tr>';
+  '<td><div class="flight-badges">'+badges+'</div></td>'+arrow+'</tr>';
 }
 
 function boardRows() {
@@ -185,7 +197,7 @@ function boardRows() {
    return {leg,date:Number.isFinite(departure)?new Date(departure).toISOString().slice(0,10):leg.date,departure};
   });
   const selected=dates.slice().reverse().find(entry=>!journalDate||entry.date===journalDate);
-  return selected&&{root:f,dates,count:legs.filter(isDiversion).length,...selected};
+  return selected&&{root:f,dates,...selected};
  }).filter(Boolean)
   .sort((a,b)=>b.date.localeCompare(a.date)||(b.departure||0)-(a.departure||0));
  if (!blocks.length) return `<p class="empty muted">${tr("Рейсы не найдены.")}</p>`;
@@ -197,8 +209,11 @@ function boardRows() {
  return [...groups].map(([date,items])=>'<div class="board-group"><table class="journal-table flight-board">'+
  '<caption>'+displayDate(date)+'</caption><colgroup><col><col><col><col><col><col><col><col></colgroup>'+
  `<thead><tr><th>${tr("Вылет UTC")}</th><th>${tr("Отправление")}</th><th>${tr("Назначение")}</th><th>${tr("Прилет UTC")}</th><th>${tr("Рейс")}</th><th>${tr("Борт")}</th><th>${tr("Статус")}</th><th></th></tr></thead>`+
- items.map(({root,dates,count})=>'<tbody'+(isDiversion(root)?' class="board-linked"':'')+'>'+
-  dates.map(({leg},index)=>boardRow(root,leg,date,index,count)).join('')+'</tbody>').join('')+'</table></div>').join('');
+ items.map(({root,dates})=>{
+  if(!isDiversion(root))return '<tbody>'+boardRow(root,root,date,0)+'</tbody>';
+  return '<tbody class="board-linked" data-arrival="'+diversionGroupTone(root)+'">'+
+   dates.map(({leg},index)=>boardRow(root,leg,date,index,dates.length)).reverse().join('')+'</tbody>';
+ }).join('')+'</table></div>').join('');
 }
 
 let journalQuery='', journalDate='', typeFilter='all';

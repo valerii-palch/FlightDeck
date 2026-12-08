@@ -873,7 +873,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
           check(routeProgress(diversion)===100 && flown(diversion), 'final destination reached');
           check(completedRoutes([diversion]).routes[0].codes.join('/') === 'USPP/UUEE', 'map retains scheduled endpoints');
           document.querySelector('[data-page=journal]').click();
-          check(document.querySelectorAll('.flight-board tbody tr').length===2 && document.querySelector('.board-original') && document.querySelector('.diversion-count'), 'grouped legs and original destination');
+          check(document.querySelectorAll('.flight-board tbody tr').length===2 && document.querySelector('.board-original') && document.querySelectorAll('.board-linked button[data-flight]').length===1, 'grouped legs and original destination');
           const board=document.querySelector('.board-panel');
           check(board.scrollWidth<=board.clientWidth+1, 'logbook fits viewport');
           document.querySelector('[data-page=pilot]').click();
