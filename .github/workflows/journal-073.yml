@@ -24,7 +24,7 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true});
             try {
-              const ui=await browser.newPage();
+              const ui=await browser.newPage({reducedMotion:'reduce'});
               await ui.route(/^https?:/,r=>r.abort());
               await ui.addInitScript(()=>{window.flightDeckTourCompleted=true;});
               await ui.goto('file://'+path.resolve('FlightDesk/FlightDesk.html'));
