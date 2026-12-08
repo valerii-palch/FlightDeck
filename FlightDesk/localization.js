@@ -7,6 +7,8 @@ const english = {
  "Подробнее": "Details",
  "Нет самолётов": "No aircraft",
  "Тема оформления": "Theme",
+ "Оформление": "Appearance",
+ "Закрытое достижение": "Locked achievement",
  "Автоматически": "Automatic",
  "Утро": "Morning",
  "День": "Day",

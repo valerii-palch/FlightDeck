@@ -30,13 +30,17 @@ async function verifyFlightUpdates(language='ru'){
  const previousTheme=localStorage.getItem('flightdeck.theme');
  const previousPreference=daylightPreference;
  editSettings();
- const themeSelect=byId('themePreference');
+ const themeChoices=byId('themePreference');
+ const intervals=['05:00–11:00','11:00–17:00','17:00–21:00','21:00–05:00'];
+ check([...themeChoices.querySelectorAll('small')].map(e=>e.textContent).join()===intervals.join(),'theme intervals come from the automatic schedule');
+ check(themeChoices.querySelector('.theme-auto input').value==='auto'&&!themeChoices.querySelector('.theme-auto small'),'automatic choice has no interval');
  for(const theme of ['morning','day','evening','night']){
-  themeSelect.value=theme;themeSelect.dispatchEvent(new Event('change'));
+  const choice=themeChoices.querySelector(`input[value="${theme}"]`);
+  choice.click();
   updateDaylight(new Date(2026,0,1,12));
-  check(document.body.dataset.daylight===theme&&localStorage.getItem('flightdeck.theme')===theme,'manual theme stays active and persists '+theme);
+  check(choice.checked&&document.body.dataset.daylight===theme&&localStorage.getItem('flightdeck.theme')===theme,'manual theme stays active and persists '+theme);
  }
- themeSelect.value='auto';themeSelect.dispatchEvent(new Event('change'));
+ themeChoices.querySelector('input[value="auto"]').click();
  const automatic=document.body.dataset.daylight;
  updateDaylight(new Date());check(document.body.dataset.daylight===automatic,'automatic theme applies immediately');
  for(const [hour,theme] of [[4,'night'],[5,'morning'],[10,'morning'],[11,'day'],[16,'day'],[17,'evening'],[20,'evening'],[21,'night']]){
@@ -186,6 +190,11 @@ async function verifyFlightUpdates(language='ru'){
   achievements.innerHTML=passengerAchievements([past,scheduled]);
   const tile=achievements.querySelector(`[data-passenger-goal="${goal}"]`);
   check(tile.classList.contains('earned')===(delta>=0)&&tile.querySelector('progress').value===Math.min(goal,goal+delta),'passenger milestone, historical flights and threshold '+goal+'/'+delta);
+  const next=passengerMilestones.find(([threshold])=>threshold>goal+delta)?.[0];
+  const visible=[...achievements.querySelectorAll('.passenger-achievement:not(.earned):not(.is-locked)')];
+  check(visible.map(e=>Number(e.dataset.passengerGoal)).join() === (next??'').toString()&&
+   [...achievements.querySelectorAll('.is-locked')].every(e=>e.querySelector('.achievement-lock')&&!e.querySelector('progress')),
+   'only the nearest unearned award shows progress');
  }
  detailTail=fleet[0].tail;page='aircraft';render();
  check(document.querySelectorAll('.aircraft-spec-group').length===6,'aircraft specs have six thematic groups');
@@ -206,7 +215,7 @@ async function verifyFlightUpdates(language='ru'){
  await aviationWeather.ensure(['UUEE','USPP'],true);updateWeatherPanels();
  const compact=document.querySelector('[data-weather-route][data-weather-code="UUEE"]');
  check(compact.querySelector('.weather-category')?.textContent==='VFR'&&compact.querySelectorAll('.route-weather-metrics dd').length===3,'current conditions and compact metrics');
- check(compact.querySelector('.route-weather-note')?.title.includes(tr('Текущая погода, не на дату рейса')),'completed flight weather is explicitly current');
+ check(compact.closest('.route-weather-area').querySelector('.route-weather-current')?.title.includes(tr('Текущая погода, не на дату рейса')),'completed flight weather is explicitly current');
  compact.closest('.route-weather-area').querySelector('[data-action="flight-weather"]').click();
  const report=byId('dialog');
  check(report.open&&report.querySelector('.weather-tile-grid .weather-compass')&&report.textContent.includes('210°–260°')&&report.textContent.includes('14 kt')&&report.textContent.includes('UTC'),'aviation details show observation, wind sector and gusts');

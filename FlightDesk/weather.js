@@ -207,7 +207,7 @@ function weatherConditionsHTML(w,full){
  ['Точка росы',dewpoint],['QNH',qnh],['Облачность',clouds],['Погодные явления',describeWeather(w.wx)]
  ].map(([label,v])=>'<div><dt>'+tr(label)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';
 }
-function renderRouteWeather(code,metar,entry,status,historical){
+function renderRouteWeather(code,metar,entry,status,historical,currentInHeading=false){
  const key='metar:'+code,loading=aviationWeather.inflight.has(key)||aviationWeather.pending.has(key),failed=aviationWeather.failures.has(key);
  if(!metar){
   const state=loading?'loading':failed||entry.metarUntrusted?'error':'empty';
@@ -219,7 +219,7 @@ function renderRouteWeather(code,metar,entry,status,historical){
  return `<div class="route-weather-conditions"><span aria-hidden="true" class="route-weather-icon">${icon}</span>
   <strong>${temperature}</strong><span class="route-weather-label">${esc(label)}</span>${weatherCategoryHTML(metar)}</div>
   <dl class="route-weather-metrics">${[['Ветер',wind],['Видимость',visibility],['QNH',qnh]].map(([key,value])=>`<div><dt>${tr(key)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>
-  ${statusLabel||historical?`<small class="route-weather-note${statusLabel?' is-aging':''}" title="${historical?tr('Текущая погода, не на дату рейса'):''}">${[statusLabel&&tr(statusLabel),historical&&tr('Текущая погода')].filter(Boolean).join(' · ')}</small>`:''}`;
+  ${statusLabel||historical&&!currentInHeading?`<small class="route-weather-note${statusLabel?' is-aging':''}" title="${historical?tr('Текущая погода, не на дату рейса'):''}">${[statusLabel&&tr(statusLabel),historical&&!currentInHeading&&tr('Текущая погода')].filter(Boolean).join(' · ')}</small>`:''}`;
 }
 function openFlightWeather(button){
  const panel=button.closest('.route-weather-area')?.querySelector('[data-weather-code]');
@@ -309,7 +309,7 @@ function renderWeatherPanel(node){
  const empty='<small class="muted">'+tr(placeholder?'Погода будет доступна после выбора аэропорта':'Данные недоступны')+'</small>';
  let html='';
  if(route){
-  html=renderRouteWeather(code,metar,entry,status,historical);
+  html=renderRouteWeather(code,metar,entry,status,historical,!!node.closest('main[data-page="home"]'));
  }else if(node.hasAttribute('data-weather-detail')){
   html=renderWeatherReport(code,metar,taf,entry,status,historical);
  }else{

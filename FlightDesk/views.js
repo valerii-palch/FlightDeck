@@ -203,7 +203,7 @@ function flightSummaryFacts(f,details=false) {
  const item=(icon,label,value,detail='')=>`<div>${navIcon(icon)}<div><dt>${tr(label)}</dt><dd>${esc(value??'—')}</dd>${detail?`<dd class="flight-fact-note">${esc(detail)}</dd>`:''}</div></div>`;
  return '<dl class="flight-summary-facts dashboard-flight-details">'+
   item('pilot','Пассажиры',passengers,details&&model&&f.pax!=null?paxText(f):'')+
-  item('fleet','Самолёт',model?aircraftModel(model):f.tail||'—',model?f.tail:'')+
+  item('fleet','Самолёт',model?aircraftModel(model):details?f.tail||'—':'—',details&&model?f.tail:'')+
   item('journal','Тип рейса',(tr(flightType(f))+(f.type==='Перегоночный'?' · '+tr('без пассажиров'):'')))+'</dl>';
 }
 function flightSummaryTitle(f,upcoming=preflightStatuses.includes(f.status)) {
@@ -213,7 +213,7 @@ function flightSummaryHeading(f,title,link=false) {
  const number=flightNumber(f);
  return `<header class="flight-summary-heading">
   <div class="dashboard-card-heading"><h2>${title}</h2><time class="muted" datetime="${esc(f.date)}">${displayDate(f.date)||'—'}</time></div>
-  <div class="flight-summary-identity"><p class="flight-summary-number">${link?`<button type="button" class="dashboard-link flight-open" data-flight="${esc(f.id)}" aria-label="${tr('Открыть данные рейса')} · ${number}"><span>${number}</span></button>`:`<span>${number}</span>`}</p><div class="flight-summary-badges">${statusBadge(f)}${delayBadge(f)}</div></div>
+  <div class="flight-summary-identity"><p class="flight-summary-number">${link?`<button type="button" class="dashboard-link flight-open" data-flight="${esc(f.id)}" aria-label="${tr('Открыть данные рейса')} · ${number}"><span>${number}</span></button>`:`<span>${number}</span>`}</p><div class="flight-summary-badges">${statusBadge(f)}${link?arrivalDifferenceBadge(arrivalDelay(f)):delayBadge(f)}</div></div>
  </header>`;
 }
 function home() {
@@ -229,7 +229,7 @@ function home() {
  const widget=(icon,label,destination=icon)=>`<header class="widget-heading"><h2><button type="button" class="dashboard-link" data-page="${destination}"><span class="nav-glyph" aria-hidden="true">${navIcon(icon)}</span>${tr(label)}</button></h2></header>`;
  return `<header class="dashboard-heading section-heading"><div><h1>${tr('Главная')}</h1>`+(name?`<p class="muted">${tr('Привет,')} ${esc(name)}!</p>`:'')+'</div></header>'+
  '<div class="dashboard-grid"><section class="panel dashboard-card dashboard-latest flight-summary">'+
- (latest?flightSummaryHeading(latest,flightSummaryTitle(latest,upcoming),true)+flightRouteSummary(latest)+flightSummaryFacts(latest)+
+ (latest?flightSummaryHeading(latest,flightSummaryTitle(latest,upcoming),true)+flightRouteSummary(latest,true)+flightSummaryFacts(latest)+
   (next?`<footer class="dashboard-flight-actions">${next}</footer>`:''):
   `<header class="dashboard-card-heading"><h2>${tr('Недавний рейс')}</h2></header><p class="muted">${tr('Нет запланированных или выполненных рейсов')}</p>`)+
  '</section>'+
@@ -285,7 +285,8 @@ function pilot() {
  const international = routes.filter(f=>airport(f.dep).country!==airport(f.arr).country).length;
  const name=preferences().profileName;
  return `<section class="panel pilot-identity">${profileAvatar()}<div class="pilot-name"><div class="eyebrow">${tr("Летная книжка · симулятор")}</div><h2>${esc(name||tr('Летная книжка'))}</h2></div><div class="pilot-profile-actions"><button data-action="profile-name">${tr(name?'Изменить имя':'Указать имя')}</button><button type="button" id="cloudLogout"${cloudBusy?' disabled':''}>${tr('Выйти')}</button></div></section>`+pilotRankPanel(stats.minutes)+
- '<div class="profile-metrics facts">'+metric(tr("Общее время"),duration(stats.minutes))+metric(tr("Выполнено перелетов"),stats.count)+metric(tr("Посадки"),landings)+metric(tr("Страны"),travelAchievements(rows).countries.size)+metric(tr('Перевезено пассажиров'),transportedPassengers(rows).toLocaleString(appLanguage()))+'</div>'+
+ '<div class="profile-metrics facts">'+metric(tr("Общее время"),duration(stats.minutes))+metric(tr('Перевезено пассажиров'),transportedPassengers(rows).toLocaleString(appLanguage()))+
+ metric(tr("Выполнено перелетов"),stats.count)+metric(tr("Посадки"),landings)+metric(tr("Страны"),travelAchievements(rows).countries.size)+'</div>'+
  `<div class="grid two facts"><section class="panel"><h2>${tr("Налет по типам")}</h2>`+
  '<div class="profile-stat-grid">'+fleet.map(a=>{const part=flightStats(rows.filter(f=>f.tail===a.tail));return profileStatTile('fleet',aircraftModel(a),duration(part.minutes),part.count+' '+tr('перел.'));}).join('')+'</div></section>'+
  `<section class="panel"><h2>${tr("Активность")}</h2><div class="profile-stat-grid">`+[30,90].map(days=>{const part=recent(days);return profileStatTile('clock',tr('За')+' '+days+' '+tr('дней UTC'),duration(part.minutes),part.count+' '+tr('перел.'));}).join('')+
@@ -321,10 +322,33 @@ function routeAirportName(code){
  const parts=appLanguage()==='ru'&&/^(.+?)\s+(имени\s+.+)$/iu.exec(name);
  return `<small class="route-airport-name" title="${esc(name)}">${parts?esc(parts[1])+'<br><span>'+esc(parts[2])+'</span>':esc(name)}</small>`;
 }
-function flightRouteSummary(f) {
+function homeRoute(f,leg=displayRouteLeg(f)){
+ const legs=physicalLegs(f),index=currentLegIndex(f,legs);
+ const stops=legs.filter(item=>isDiversion(item)&&alternate(item)).map(item=>item.arr);
+ const count=stops.length+1;
+ const last=flightTimes(leg),root=flightTimes(f);
+ const stored=storedFlightLegs(f)[index];
+ const finalLeg=!isDiversion(leg)&&(!index||!stored?.arr||stored.arr===f.arr)&&leg.arr===f.arr&&
+  !preflightStatuses.includes(leg.status)&&leg.status!=='Отменен';
+ const actual=finalLeg?last.actualArrival:NaN;
+ const expected=finalLeg?last.estimatedArrival:NaN;
+ const estimated=!Number.isFinite(actual)&&Number.isFinite(expected);
+ return {legs,index,stops,count,endpoints:[
+  {code:f.dep,label:'Вылет',planned:root.scheduledDeparture,actual:preflightStatuses.includes(f.status)?NaN:root.actualDeparture},
+  {code:f.arr,label:'Прилет',planned:root.scheduledArrival,actual:estimated?expected:actual,estimated,arriving:true}
+ ]};
+}
+function homeRouteProgress(f,now=Date.now(),route=homeRoute(f)){
+ const leg=route.legs[route.index];
+ const completed=legFlown(leg)?1:segmentProgress(leg,now)/100;
+ return Math.min(100,(route.index+completed)*100/route.count);
+}
+function flightRouteSummary(f,overview=false) {
  const leg=displayRouteLeg(f),times=flightTimes(leg),historical=flown(f)||f.status==='Отменен';
  const estimated=!Number.isFinite(times.actualArrival)&&Number.isFinite(times.estimatedArrival);
- const endpoints=[
+ const route=overview?homeRoute(f,leg):null;
+ const date=overview?f.date:leg.date;
+ const endpoints=route?.endpoints??[
   {code:leg.dep,label:'Вылет',planned:times.scheduledDeparture,actual:preflightStatuses.includes(leg.status)?NaN:times.actualDeparture},
   {code:leg.arr,label:'Прилет',planned:times.scheduledArrival,actual:estimated?times.estimatedArrival:times.actualArrival,estimated,arriving:true}
  ];
@@ -334,23 +358,28 @@ function flightRouteSummary(f) {
   const codes=iata?(arriving?`<small>${esc(iata)} /</small> <b>${esc(code)}</b>`:`<b>${esc(code)}</b> <small>/ ${esc(iata)}</small>`):`<b>${esc(code||'—')}</b>`;
   return `<div class="route-summary-endpoint${arriving?' route-arrival':''}">
    <small>${tr(label)} · UTC${timeType?' · '+tr(timeType):''}</small>
-   ${flightTimeStack(planned,actual,leg.date,false,estimated,false)}
-   <small class="route-local" aria-label="${tr('Местное время')}" title="${tr('Местное время')}">${routeLocalTime(code,stamp,leg.date,arriving)}</small>
+   ${flightTimeStack(planned,actual,date,false,estimated,false)}
+   <small class="route-local" aria-label="${tr('Местное время')}" title="${tr('Местное время')}">${routeLocalTime(code,stamp,date,arriving)}</small>
    <span class="route-city">${esc(airportCity(code)||'—')}</span><span class="code">${codes}</span>
    ${routeAirportName(code)}</div>`;
  };
- const progress=routeProgress(f),elapsed=routeDisplayDuration(f),stop=isDiversion(f);
- const rail=`<div class="route-rail">
-  <span id="dashboardAirborne" class="route-duration">${elapsed}</span>
-  <div id="flightTrack" class="flight-track" role="progressbar" aria-label="${tr('Прогресс рейса')}" aria-valuenow="${progress}" aria-valuetext="${esc(routeProgressLabel(f,progress))}" data-flight-id="${esc(f.id)}" style="--progress:${progress}%">
+ const progress=route?homeRouteProgress(f,Date.now(),route):routeProgress(f);
+ const stops=route?.stops??[];
+ const markers=stops.map((code,index)=>{
+  const fraction=(index+1)/route.count,city=airportCity(code)||code;
+  return `<span class="route-stop" style="--stop:${fraction*100}%;--slot:${100/route.count}%" data-airport="${esc(code)}" title="${esc(city)}"><span>${esc(city)}</span></span>`;
+ }).join('');
+ const rail=`<div class="route-rail${stops.length?' route-rail-stops':''}">
+  <span id="dashboardAirborne" class="route-duration">${routeDisplayDuration(f)}</span>
+  <div id="flightTrack" class="flight-track" role="progressbar" aria-label="${tr('Прогресс рейса')}" aria-valuenow="${progress}" aria-valuetext="${esc(routeProgressLabel(f,progress))}" data-flight-id="${esc(f.id)}"${overview?' data-route-overview':''} style="--progress:${progress}%">
    <span class="flight-track-fill"></span><span class="flight-marker" aria-hidden="true">${planeIcon}</span>
-  </div></div>`;
- const weather=endpoints.map(({code,label,planned,estimated})=>
+  </div>${stops.length?`<div class="route-stops">${markers}</div>`:''}</div>`;
+ const weather=endpoints.map(({code,label,planned,estimated,actual})=>
   `<section class="route-weather-area" aria-label="${tr(label)} · ${esc(code||'—')}">
-   <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b></h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Подробнее')}</button>`:''}</div>
-   ${weatherPanel(code,{route:true,placeholder:true,at:historical?null:estimated?times.estimatedArrival:planned,historical})}</section>`).join('');
+   <div class="route-weather-heading"><h3>${tr(label)} <b>${esc(code||'—')}</b>${overview&&code?` <small class="route-weather-current" title="${tr('Текущая погода, не на дату рейса')}">${tr('Текущая погода')}</small>`:''}</h3>${code?`<button type="button" class="weather-report-button" data-action="flight-weather" aria-label="${tr('Подробная информация')} · ${esc(code)}">${tr('Подробнее')}</button>`:''}</div>
+   ${weatherPanel(code,{route:true,placeholder:true,at:historical?null:estimated?actual:planned,historical})}</section>`).join('');
  return '<div class="flight-route-summary">'+endpoint(endpoints[0])+rail+endpoint(endpoints[1])+'</div>'+
-  (stop?routeChain(f):'')+
+  (!overview&&isDiversion(f)?routeChain(f):'')+
   `<div class="route-weather-grid" aria-label="${tr('Погода')}">${weather}</div>`;
 }
 function routeDisplayDuration(f,now=Date.now()) {

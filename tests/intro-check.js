@@ -60,6 +60,11 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
  data.flights=[fixture];page='pilot';render();byId('main').parentElement.scrollTop=90;const originScroll=byId('main').parentElement.scrollTop;startTour();finishTour();check(page==='pilot'&&Math.abs(byId('main').parentElement.scrollTop-originScroll)<2,'tour restores origin screen and scroll');
  for(const row of document.querySelectorAll('.achievement-grid')){
   const tiles=[...row.children],tops=tiles.map(e=>e.getBoundingClientRect().top);
+  if(row.classList.contains('continent-achievements')){
+   check(tiles.length===7&&row.scrollWidth<=row.clientWidth+1,'all continent awards fit without horizontal scrolling');
+   if(innerWidth>1100)check(Math.max(...tops)-Math.min(...tops)<1.1,'continents fit in one row on a standard window');
+   continue;
+  }
   check(Math.max(...tops)-Math.min(...tops)<1.1,'achievements are one row');
   check(tiles.every(e=>e.getBoundingClientRect().width>=165),'readable achievement widths');
   if(row.scrollWidth>row.clientWidth){row.scrollLeft=row.scrollWidth;check(row.scrollLeft>0,'achievement scrolling');row.scrollLeft=0;}
@@ -67,5 +72,5 @@ async function verifyIntroExperience(captureStep=0,language='ru'){
  page='home';render();startTour();tourIndex=captureStep;showTourStep();await wait(100);verify();
  window.showIntroStep=index=>{tourIndex=index;showTourStep();};
  window.restoreIntroFixture=()=>{finishTour();data.flights=saved.flights;data.airports=saved.airports;page=saved.page;tail=saved.tail;selected=saved.selected;explicitAircraft=saved.explicitAircraft;window.flightDeckSystemLanguages=saved.languages;applyLanguage();render();};
- return 'PASS: all five tour steps, empty dashboard, rerender, resizing, single achievement row, '+language+' at '+innerWidth+'px';
+ return 'PASS: all five tour steps, empty dashboard, rerender, resizing, continent and scrollable award layouts, '+language+' at '+innerWidth+'px';
 }

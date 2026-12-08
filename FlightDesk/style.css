@@ -1843,9 +1843,9 @@ dialog[data-layout="update"] .release-details { padding:18px; border:1px solid v
 .board-leg-type { display:block; }
 .flight-board .board-linked .board-group-action { vertical-align:middle; }
 .flight-board .board-linked .board-original {
- margin:0 0 2px; font-size:11px; line-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+ margin:0 0 2px; font-size:11px; line-height:14px; white-space:normal; overflow-wrap:anywhere;
 }
-.flight-board .board-diverted-leg td:nth-child(2) .board-city { margin-block-start:16px; }
+.flight-board .board-original[aria-hidden="true"] { visibility:hidden; }
 @media(max-width:720px) {
  .flight-board .board-linked tr { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px; }
  .flight-board .board-linked .board-group-action {
@@ -2697,3 +2697,83 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
 .route-chain :is(.complete,.diverted) .route-chain-dot { background:var(--green); border-color:var(--green); }
 .route-chain [aria-current] { border-color:var(--glass-border); background:var(--control-glass); color:var(--blue); }
 .route-chain .route-chain-description { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
+
+#main[data-page="home"] .flight-summary-number span { transform:scaleX(1.20); }
+#main[data-page="home"] .flight-summary-number { max-width:83%; margin-inline-end:15%; }
+#main[data-page="home"] .flight-summary-identity { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); column-gap:12px; }
+#main[data-page="home"] .flight-summary-badges { max-width:min(36cqi, 100%); justify-self:end; }
+#main .flight-summary .route-summary-endpoint > small:first-child { grid-row:1; }
+#main[data-page="home"] .flight-time-stack { line-height:1; }
+#main[data-page="home"] .flight-time-stack .clock-value { line-height:inherit; }
+.route-rail-stops { grid-area:7 / 1 / 8 / -1; padding-inline:10px; }
+.route-rail-stops .flight-track { margin-bottom:0; }
+.route-stops { position:relative; height:15px; margin-top:3px; }
+.route-stop {
+ position:absolute; inset-inline-start:var(--stop); width:var(--slot);
+ transform:translateX(-50%); top:0; text-align:center; font-size:var(--text-caption);
+ line-height:1.15; color:var(--muted);
+}
+.route-stop > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding-inline:2px; }
+.route-stop::before {
+ content:""; position:absolute; top:-10px; inset-inline-start:50%; transform:translateX(-50%); width:6px; height:6px;
+ border-radius:50%; background:currentColor; border:1px solid var(--settings-surface);
+}
+.route-rail-stops .flight-marker { z-index:1; width:16px; height:16px; }
+.route-weather-current { margin-inline-start:.6em; font-weight:500; font-size:var(--text-caption); }
+#main[data-page="home"] .route-weather-conditions strong + .route-weather-label { margin-inline-start:clamp(3px,.62cqi,8px); }
+#main[data-page="home"] .flight-summary-facts > div {
+ grid-template-columns:clamp(16px,2.8cqi,25px) minmax(0,1fr); align-content:start;
+}
+#main[data-page="home"] .flight-summary-facts dt { margin-bottom:3px; }
+
+.flight-board .board-linked tr:not(:last-child) td:not(.board-group-action) { border-bottom-color:rgba(var(--theme-rgb),.19); }
+.flight-board .board-linked tr:not(:last-child) td:nth-child(7) { position:relative; border-bottom-color:transparent; }
+.flight-board .board-linked tr:not(:last-child) td:nth-child(7)::after {
+ content:""; position:absolute; bottom:-1px; inset-inline:0 10px; height:1px; background:rgba(var(--theme-rgb),.19);
+}
+.flight-board .board-linked .board-group-action { padding-inline-start:6px; }
+.board-time .clock-stamp { gap:4px; }
+.board-time del .clock-value { text-decoration:line-through; }
+
+.settings-list { display:grid; }
+.settings-list-section { display:grid; gap:1px; padding:9px 0; }
+.settings-list-section + .settings-list-section { border-top:1px solid var(--glass-border); }
+.settings-list-section h3 { margin:2px 8px; color:var(--muted); font-size:var(--text-caption); }
+dialog[data-layout="settings"] .settings-row {
+ display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:10px;
+ padding:6px 8px; text-align:start; min-height:32px; border:1px solid transparent;
+ border-radius:8px; background:transparent; box-shadow:none;
+}
+dialog[data-layout="settings"] button.settings-row:hover { background:var(--control-glass); }
+.settings-row svg { width:18px; height:18px; color:var(--blue); }
+.settings-row small,.settings-chevron { color:var(--muted); text-align:end; }
+.theme-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:3px 8px 0; }
+.theme-choice { position:relative; display:flex; align-items:center; justify-content:space-between; padding:6px 9px; gap:6px; border:1px solid var(--glass-border); border-radius:8px; cursor:pointer; }
+.theme-choice:hover { background:var(--control-glass); }
+.theme-choice input { position:absolute; width:1px; height:1px; min-height:0; padding:0; opacity:0; }
+.theme-choice:has(:checked) { color:inherit; background:var(--control-glass); border-color:var(--blue); }
+.theme-choice:has(:focus-visible) { outline:2px solid var(--blue); outline-offset:2px; }
+.theme-choice.theme-auto { grid-column:1 / -1; }
+.theme-choice small { display:block; margin-top:1px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.theme-selection { visibility:hidden; color:var(--blue); }
+.theme-choice:has(:checked) .theme-selection { visibility:visible; }
+
+.achievement-grid.continent-achievements { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; overflow:visible; padding-bottom:0; }
+.continent-achievements > .achievement { min-width:0; gap:5px; padding:6px; }
+.continent-achievements .achievement-mark { width:28px; height:28px; border-radius:8px; }
+.continent-achievements strong { font-size:clamp(11px,1.05vw,14px); }
+.continent-achievements small { line-height:1.2; }
+.passenger-achievement.is-locked { position:relative; overflow:hidden; }
+.locked-achievement-content { display:flex; align-items:center; gap:9px; filter:blur(4px); opacity:.5; }
+.achievement-lock { position:absolute; inset:0; display:grid; place-items:center; color:inherit; }
+.achievement-lock svg { width:26px; height:26px; }
+.profile-metrics { grid-template-columns:repeat(2,minmax(0,1.5fr)) repeat(3,minmax(0,1fr)); gap:clamp(6px,1vw,12px); }
+.profile-metrics > .metric { padding:clamp(7px,1vw,14px); min-width:0; overflow-wrap:anywhere; }
+.profile-metrics > .metric strong { font-size:clamp(17px,1.7vw,25px); }
+.profile-metrics > .metric:nth-child(-n+2) strong { font-size:clamp(24px,2.55vw,37px); }
+@media(max-width:1100px) {
+ .achievement-grid.continent-achievements { grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr)); }
+ .profile-metrics { grid-template-columns:repeat(6,minmax(0,1fr)); }
+ .profile-metrics > .metric { grid-column:span 2; }
+ .profile-metrics > .metric:nth-child(-n+2) { grid-column:span 3; }
+}

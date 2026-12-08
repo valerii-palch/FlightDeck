@@ -27,17 +27,23 @@ const mapsKey=(()=>{
 })();
 
 function editSettings(anchor = null) {
- const link=([action,label])=>`<button type="button" data-action="${action}"><span>${tr(label)}</span><span aria-hidden="true">›</span></button>`;
- const section=(title,links)=>'<fieldset class="settings-section"><legend>'+tr(title)+'</legend><div class="settings-links">'+links.map(link).join('')+'</div></fieldset>';
+ const link=([action,label,icon])=>`<button type="button" class="settings-row" data-action="${action}">${navIcon(icon)}<span>${tr(label)}</span><span class="settings-chevron" aria-hidden="true">›</span></button>`;
+ const section=(title,links)=>`<section class="settings-list-section"><h3>${tr(title)}</h3>${links.map(link).join('')}</section>`;
  const clock=hour=>String(hour).padStart(2,'0')+':00';
- const intervals=daylightSchedule.map(([,label,start],i)=>`${tr(label)} ${clock(start)}–${clock(daylightSchedule[(i+1)%daylightSchedule.length][2])}`).join(' · ');
- openDialog(`<header class="settings-header"><h2 id="settingsTitle" tabindex="-1" autofocus>${tr("Настройки")}</h2><button class="icon-button" data-action="close" aria-label="${tr("Закрыть настройки")}">`+toolbarIcon('close')+'</button></header>'+
- '<div class="settings-layout settings-flyout">'+
- section('Приложение',[['tour','Повторить обучение'],['feedback','Обратная связь']])+
- `<fieldset class="settings-section theme-settings"><legend>${tr('Тема оформления')}</legend><select id="themePreference" aria-label="${tr('Тема оформления')}" aria-describedby="themeSchedule">${[['auto','Автоматически'],...daylightSchedule].map(([key,label])=>option(key,tr(label),daylightPreference)).join('')}</select>
- <small id="themeSchedule">${tr('По местному времени устройства')} · ${intervals}</small></fieldset>`+
- section('Журнал',[['backup','Резервная копия'],['clear-journal','Очистить журнал'],['clear-airports','Очистить аэропорты']])+
- section('Обновления',[['update','Обновить приложение']])+'</div>','settings',anchor);
+ const themeChoice=(key,label,interval='')=>`<label class="theme-choice${key==='auto'?' theme-auto':''}">
+ <input type="radio" name="themePreference" value="${key}"${daylightPreference===key?' checked':''}>
+ <span><strong>${tr(label)}</strong>${interval?`<small>${interval}</small>`:''}</span>
+ <span class="theme-selection" aria-hidden="true">✓</span></label>`;
+ const choices=daylightSchedule.map(([key,label,start],i)=>
+  themeChoice(key,label,clock(start)+'–'+clock(daylightSchedule[(i+1)%daylightSchedule.length][2]))).join('');
+ openDialog(`<header class="settings-header"><h2 id="settingsTitle" tabindex="-1" autofocus>${tr('Настройки')}</h2><button class="icon-button" data-action="close" aria-label="${tr('Закрыть настройки')}">${toolbarIcon('close')}</button></header>
+ <div class="settings-flyout settings-list">
+ ${section('Приложение',[['tour','Повторить обучение','home'],['feedback','Обратная связь','message']])}
+ <section class="settings-list-section"><h3>${tr('Оформление')}</h3>
+ <div class="settings-row">${navIcon('theme')}<span>${tr('Тема оформления')}</span><small>${tr('По местному времени устройства')}</small></div>
+ <div class="theme-choices" id="themePreference" role="radiogroup" aria-label="${tr('Тема оформления')}">${themeChoice('auto','Автоматически')}${choices}</div></section>
+ ${section('Журнал',[['backup','Резервная копия','backup'],['clear-journal','Очистить журнал','journal'],['clear-airports','Очистить аэропорты','airports']])}
+ ${section('Обновления',[['update','Обновить приложение','update']])}</div>`,'settings',anchor);
  byId('themePreference').onchange=event=>setDaylightPreference(event.target.value);
 }
 
@@ -364,11 +370,19 @@ const passengerMilestones=[
 function passengerAchievements(rows){
  const passengers=transportedPassengers(rows);
  const format=new Intl.NumberFormat(appLanguage());
+ const nextGoal=passengerMilestones.find(([goal])=>goal>passengers)?.[0];
  return passengerMilestones.map(([goal,title])=>{
-  const earned=passengers>=goal,current=Math.min(passengers,goal),target=format.format(goal);
+  const earned=passengers>=goal,locked=!earned&&goal!==nextGoal;
+  const target=format.format(goal);
   const description=tr('Перевези {count} пассажиров').replace('{count}',target);
-  return `<article class="achievement passenger-achievement${earned?' earned':''}" data-passenger-goal="${goal}"><span class="achievement-mark" aria-hidden="true">${navIcon('pilot')}</span><div>
-  <strong>${tr(title)}</strong><small>${description}</small><progress max="${goal}" value="${current}" aria-label="${description}"></progress><small>${format.format(current)} / ${target}${earned?' · '+tr('Достигнуто'):''}</small></div></article>`;
+  const content=`<span class="achievement-mark" aria-hidden="true">${navIcon('pilot')}</span><div>
+  <strong>${tr(title)}</strong><small>${description}</small>`;
+  if(locked)return `<article class="achievement passenger-achievement is-locked" data-passenger-goal="${goal}">
+   <div class="locked-achievement-content" aria-hidden="true">${content}</div></div>
+   <span class="achievement-lock" role="img" aria-label="${esc(tr('Закрытое достижение')+' · '+tr(title))}">${navIcon('lock')}</span></article>`;
+  const current=Math.min(passengers,goal);
+  return `<article class="achievement passenger-achievement${earned?' earned':''}" data-passenger-goal="${goal}">${content}
+  <progress max="${goal}" value="${current}" aria-label="${description}"></progress><small>${format.format(current)} / ${target}${earned?' · '+tr('Достигнуто'):''}</small></div></article>`;
  }).join('');
 }
 function achievementPanel() {
@@ -376,7 +390,7 @@ function achievementPanel() {
  const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Еще не посещен"))+'</small></div></article>';
  const flag=code=>[...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
  return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+continents.size+' / '+Object.keys(countryGroups).length+'</h3>'+
- '<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
+ '<div class="achievement-grid continent-achievements">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
  `<h3 class="facts">${tr("Страны и территории ·")} `+countries.size+' / '+countryContinents.size+'</h3>'+
  (countries.size?'<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+
  `<h3 class="facts">${tr('Пассажиры')}</h3><div class="achievement-grid" tabindex="0" role="region" aria-label="${tr('Достижения по пассажирам')}">${passengerAchievements(rows)}</div></section>`;

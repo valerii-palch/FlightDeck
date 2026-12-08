@@ -1,5 +1,25 @@
 # История выпусков
 
+## v0.7.4
+
+- На главной виден весь маршрут от исходного вылета до назначения.
+- Промежуточные посадки отмечены на полоске прогресса.
+- В журнале снова видны отметки следующих суток.
+- В журнале посадка на запасном отмечается без оценки задержки.
+- Настройки собраны в один список с наглядным выбором темы.
+- В профиле выделены общее время, пассажиры и ближайшая награда.
+- На Mac ⌘W закрывает окно, а ⌘Q сразу завершает приложение.
+
+### English
+
+- The home screen shows the route from the original departure to the original destination.
+- Diversion stops appear on the progress bar.
+- The logbook shows next-day markers again.
+- The logbook marks alternate landings without rating their arrival time.
+- Settings use one list with a clearer theme picker.
+- The profile highlights total flight time, passengers and the next award.
+- On Mac, ⌘W closes the window and ⌘Q quits the app immediately.
+
 ## v0.7.3
 
 - Участки рейса с уходом показаны в журнале от последнего к первому.

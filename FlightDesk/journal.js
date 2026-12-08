@@ -149,16 +149,15 @@ function boardRow(root,f,date,index,groupSize=0) {
  const t=flightTimes(f),segment=groupSize>0;
  const city=code=>esc(airportCity(code));
  const original=isDiversion(f)&&f.arr!==root.arr?root.arr:'';
- const place=(code,label,previous='')=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
-  (previous?'<small class="board-original" title="'+city(previous)+'"><del>'+city(previous)+'</del></small>':'')+
+ const place=(code,label,previous='',placeholder=false)=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
+  (previous?'<small class="board-original"'+(placeholder?' aria-hidden="true"':' title="'+city(previous)+'"')+'><del>'+city(previous)+'</del></small>':'')+
   '<strong class="board-city">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span></td>';
  const time=(planned,actual,estimated=false)=>{
   const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
   const clock=stamp=>{
    if(!Number.isFinite(stamp))return '—';
    const iso=new Date(stamp).toISOString(),day=iso.slice(0,10);
-   if(day===date)return formatTime(stamp,date);
-   if(!segment)return displayMoment(stamp);
+   if(day>=date)return formatTime(stamp,date);
    return '<span class="board-dated-clock"><span class="board-clock-date">'+displayDate(day)+'</span> <span>'+iso.slice(11,16)+'</span></span>';
   };
   const plan=changed?'<del>'+clock(planned)+'</del>':segment&&Number.isFinite(actual)?'<span class="muted">'+clock(planned)+'</span>':'';
@@ -172,13 +171,15 @@ function boardRow(root,f,date,index,groupSize=0) {
   time(t.scheduledArrival,estimated?t.estimatedArrival:actualArrival,estimated)+'</td>';
  const status=legStatus(f);
  const difference=segment?legArrivalDelay(f):arrivalDelay(root);
- const badges=badgeForStatus(status)+arrivalDifferenceBadge(difference,segment?'По участку':'');
+ const badges=isDiversion(f)
+  ?(legFlown(f)?badgeForStatus('Выполнен'):'')+badgeForStatus(status)
+  :badgeForStatus(status)+arrivalDifferenceBadge(difference,segment?'По участку':'');
  const color=segment?(original?'board-diverted-leg':'board-leg'):difference>0?'arrival-late':statusColors[status]||'';
  const label=tr('Открыть рейс')+' · '+flightNumber(root);
  const arrow=!segment||index===groupSize-1?'<td'+(segment?' class="board-group-action" rowspan="'+groupSize+'"':'')+
   '><button data-flight="'+esc(root.id)+'"'+(segment?' data-show-continuation':'')+' aria-label="'+label+'">→</button></td>':'';
  return '<tr class="'+color+'"><td>'+time(t.scheduledDeparture,preflightStatuses.includes(f.status)?NaN:t.actualDeparture)+'</td>'+
-  place(f.dep,tr('Отправление'))+place(f.arr,tr('Назначение'),original)+arrival+
+  place(f.dep,tr('Отправление'),original,true)+place(f.arr,tr('Назначение'),original)+arrival+
   '<td><strong>'+flightNumber(root)+'</strong>'+
   '<small class="flight-kind">'+(segment?'<span>'+tr('Участок')+' '+(index+1)+'</span><span class="board-leg-type">'+esc(tr(flightType(f)))+'</span>':esc(tr(flightType(f))))+'</small></td>'+
   '<td class="board-aircraft"><span class="aircraft-model">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td>'+

@@ -252,7 +252,7 @@ async function testApplication() {
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.tour-overlay').count(),0);
       await page.evaluate(()=>{page='pilot';render();document.querySelector('.achievement-grid').scrollIntoView({block:'center'});});
-      const strip=page.locator('.achievement-grid').first();
+      const strip=page.locator('.achievement-grid').last();
       await strip.focus();
       await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(200);
@@ -353,7 +353,8 @@ async function testApplication() {
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/fleet.png')});
     await page.evaluate(()=>{page='pilot';render();});
     assert.equal(await page.locator('.achievement:not(.passenger-achievement) .achievement-mark svg').count(),7);
-    assert.equal(await page.locator('.passenger-achievement progress').count(),5);
+    assert.equal(await page.locator('.passenger-achievement:not(.earned) progress').count(),1);
+    assert.equal(await page.locator('.passenger-achievement.is-locked progress').count(),0);
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/achievements.png')});
     await page.evaluate(()=>{
       const base=data.flights[0];

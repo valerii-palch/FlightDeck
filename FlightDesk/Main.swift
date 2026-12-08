@@ -3,14 +3,6 @@ import WebKit
 import Security
 import UniformTypeIdentifiers
 
-// Handle app shortcuts before the web view or the main menu consumes a key equivalent.
-final class FlightDeckApplication: NSApplication {
-    var shortcut: ((NSEvent) -> Bool)?
-    override func sendEvent(_ event: NSEvent) {
-        if shortcut?(event) != true { super.sendEvent(event) }
-    }
-}
-
 final class WindowDragHandle: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 1 { window?.performDrag(with: event) }
@@ -55,9 +47,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     private let toolbarHeight: CGFloat = 56
     private var window: NSWindow!
     private var windowIsClosing = false
-    private var quitTimer: Timer?
-    private var quitKey: UInt16?
-    private var minimizeAfterFullScreen = false
+    private var waitingForDraftOnQuit = false
     private let preferredContentSize = NSSize(width: 1500, height: 900)
     private var windowedContentSize = NSSize.zero
     private var unconstrainedContentMaxSize = NSSize.zero
@@ -86,12 +76,21 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         let applicationItem = NSMenuItem()
         let applicationMenu = NSMenu(title: "FlightDeck")
         let quit = NSMenuItem(title: language == "ru" ? "Завершить FlightDeck" : "Quit FlightDeck",
-                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
+                              action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.keyEquivalentModifierMask = [.command]
         quit.target = NSApp
         applicationMenu.addItem(quit)
         applicationItem.submenu = applicationMenu
         menu.addItem(applicationItem)
+
+        let fileTitle = language == "ru" ? "Файл" : "File"
+        let fileItem = NSMenuItem(title: fileTitle, action: nil, keyEquivalent: "")
+        let fileMenu = NSMenu(title: fileTitle)
+        let close = NSMenuItem(title: language == "ru" ? "Закрыть окно" : "Close Window",
+                               action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        fileMenu.addItem(close)
+        fileItem.submenu = fileMenu
+        menu.addItem(fileItem)
 
         let viewTitle = language == "ru" ? "Вид" : "View"
         let viewItem = NSMenuItem(title: viewTitle, action: nil, keyEquivalent: "")
@@ -107,7 +106,6 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureApplicationMenu()
-        (NSApp as? FlightDeckApplication)?.shortcut = { [weak self] in self?.handleShortcut($0) ?? false }
         let configuration = WKWebViewConfiguration()
         if testing { configuration.websiteDataStore = .nonPersistent() }
         let controller = configuration.userContentController
@@ -205,48 +203,33 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         }
     }
 
-    private func cancelHeldQuit() {
-        quitTimer?.invalidate()
-        quitTimer = nil
-        quitKey = nil
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !flag, let window else { return true }
+        windowIsClosing = false
+        window.makeKeyAndOrderFront(nil)
+        lockWindowedSize()
+        alignNativeToolbar()
+        return false
     }
 
-    func applicationWillResignActive(_ notification: Notification) { cancelHeldQuit() }
-
-    private func handleShortcut(_ event: NSEvent) -> Bool {
-        guard [.keyDown, .keyUp, .flagsChanged].contains(event.type) else { return false }
-        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
-        if event.type == .keyUp, event.keyCode == quitKey { cancelHeldQuit(); return true }
-        if modifiers != [.command] { cancelHeldQuit(); return false }
-        guard event.type == .keyDown else { return false }
-        switch event.charactersIgnoringModifiers?.lowercased() {
-        case "q", "й":
-            if !event.isARepeat && quitKey == nil {
-                quitKey = event.keyCode
-                let timer = Timer(timeInterval: 1, repeats: false) { [weak self] _ in
-                    guard let self, self.quitKey != nil else { return }
-                    self.webView.evaluateJavaScript("document.querySelector('#editForm')?.flushPlannerDraft?.();true") { _, _ in
-                        NSApp.terminate(nil)
-                    }
-                }
-                quitTimer = timer
-                RunLoop.main.add(timer, forMode: .common)
-            }
-            return true
-        case "w", "ц":
-            guard !event.isARepeat, let window, !windowIsClosing else { return true }
-            if window.styleMask.contains(.fullScreen) || changingFullScreen {
-                if !minimizeAfterFullScreen {
-                    minimizeAfterFullScreen = true
-                    if !changingFullScreen { window.toggleFullScreen(nil) }
-                }
-            } else { window.miniaturize(nil) }
-            return true
-        default: return false
+    private func flushPlannerDraft(completion: @escaping () -> Void = {}) {
+        guard let webView else { completion(); return }
+        webView.evaluateJavaScript("document.querySelector('#editForm')?.flushPlannerDraft?.();true") { _, _ in
+            completion()
         }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard webView != nil else { return .terminateNow }
+        guard !waitingForDraftOnQuit else { return .terminateLater }
+        waitingForDraftOnQuit = true
+        flushPlannerDraft {
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
@@ -447,7 +430,10 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     }
 
     func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool { false }
-    func windowWillClose(_ notification: Notification) { windowIsClosing = true }
+    func windowWillClose(_ notification: Notification) {
+        windowIsClosing = true
+        flushPlannerDraft()
+    }
     func windowDidChangeScreen(_ notification: Notification) { lockWindowedSize() }
     func applicationDidChangeScreenParameters(_ notification: Notification) { lockWindowedSize() }
 
@@ -464,10 +450,6 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         changingFullScreen = false
         lockWindowedSize()
         alignNativeToolbar()
-        if minimizeAfterFullScreen {
-            minimizeAfterFullScreen = false
-            window.miniaturize(nil)
-        }
         if nativeControlsTest { finishNativeControlsTest() }
         if densityTesting { finishDensityReview() }
     }
@@ -477,10 +459,6 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
         alignNativeToolbar()
-        if minimizeAfterFullScreen {
-            DispatchQueue.main.async { self.window.toggleFullScreen(nil) }
-            return
-        }
         if densityTesting {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 self.verifyToolbarAxis {
@@ -538,34 +516,36 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
             _ = try await webView.evaluateJavaScript("""
             queueCloudSync=()=>{}; cloudSession={user:{id:'shortcut-test'},expiresAt:Date.now()+3600000};
             journalOwner='shortcut-test'; data={airports:[],flights:[]};editFlight();
+            shell.inert=false;splash.classList.add('ready');byId('accessGate').hidden=true;
             byId('editForm').elements.number.focus();byId('editForm').elements.number.value='731';
             byId('editForm').elements.number.dispatchEvent(new Event('input',{bubbles:true}));true
             """)
             if fullscreen { window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900) }
             send(.keyDown, "w", 13)
-            await until { self.window.isMiniaturized }
-            window.deminiaturize(nil)
-            window.makeKeyAndOrderFront(nil)
-            await until { !self.window.isMiniaturized }
+            await until { self.windowIsClosing && !self.window.isVisible && !self.changingFullScreen }
+            guard !window.isMiniaturized else { fputs("Command-W minimized the window\n",stderr); exit(1) }
+            _ = applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+            await until { self.window.isVisible && !self.windowIsClosing }
             let retained = try await webView.evaluateJavaScript("page==='planner' && byId('editForm').elements.number.value==='731'")
             guard retained as? Bool == true else { exit(1) }
-            if fullscreen { window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900) }
-            _ = try await webView.evaluateJavaScript("byId('editForm').elements.number.focus();true")
-            send(.keyDown,"q",12); await pause(150); send(.keyUp,"q",12); await pause(1050)
-            send(.keyDown,"q",12); await pause(160); send(.flagsChanged,"",55,[]); await pause(1050)
-            send(.keyDown,"q",12,repeated:true); await pause(1050)
-            send(.keyDown,"q",12); await pause(450); send(.keyDown,"q",12,repeated:true)
-            await pause(350)
+            if fullscreen && !window.styleMask.contains(.fullScreen) {
+                window.toggleFullScreen(nil); await until { self.window.styleMask.contains(.fullScreen) }; await pause(900)
+            }
+            let focused = try await webView.evaluateJavaScript("byId('editForm').elements.number.focus(); document.activeElement===byId('editForm').elements.number")
+            guard focused as? Bool == true else { fputs("Planner input did not receive focus\n",stderr); exit(1) }
             expectedShortcutQuit = true
-            await pause(1300)
-            fputs("Held Command-Q failed to terminate\n",stderr); exit(1)
+            send(.keyDown,"q",12)
+            guard waitingForDraftOnQuit else { fputs("Command-Q did not start quit on key down\n",stderr); exit(1) }
+            send(.keyUp,"q",12)
+            await pause(5000)
+            fputs("Command-Q failed to terminate\n",stderr); exit(1)
         } catch { fputs("Shortcut test: \(error)\n",stderr); exit(1) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         if shortcutTest {
             guard expectedShortcutQuit else { fputs("Premature shortcut termination\n",stderr); exit(1) }
-            print("PASS: Command-W retained the open form and held Command-Q terminated after release/repeat checks")
+            print("PASS: Command-W closed and reopened the window with the draft intact, Command-Q began quitting on key down")
         }
     }
 
@@ -1140,7 +1120,7 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
 struct FlightDeckMain {
     @MainActor static func main() {
         if CommandLine.arguments.contains("--self-test") || CommandLine.arguments.contains("--ui-density-test") { setbuf(stdout, nil) }
-        let app = FlightDeckApplication.shared
+        let app = NSApplication.shared
         let delegate = FlightDesk()
         app.delegate = delegate
         app.setActivationPolicy(CommandLine.arguments.contains("--self-test") ? .accessory : .regular)
