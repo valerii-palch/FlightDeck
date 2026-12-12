@@ -54,7 +54,7 @@ async function verifyFlightLayout(theme, captureIndex=2) {
    document.getAnimations().forEach(a=>{if(Number.isFinite(a.effect?.getComputedTiming().endTime))a.finish();});
    await new Promise(resolve=>setTimeout(resolve,30));
    if(section!=='journal'&&document.querySelector('.flight-route-summary'))verify();
-   else for(const value of document.querySelectorAll('.board-time del .clock-value'))check(getComputedStyle(value).textDecorationLine.includes('line-through'),'journal strike');
+   else for(const value of document.querySelectorAll('.board-time del.clock-value'))check(getComputedStyle(value).textDecorationLine.includes('line-through'),'journal strike');
    if(section==='home') {
     const workspace=byId('main').parentElement;
     check(workspace.scrollHeight<=workspace.clientHeight+1,'whole home fits '+extra.status+' '+workspace.scrollHeight+'/'+workspace.clientHeight);

@@ -149,20 +149,22 @@ function boardRow(root,f,date,index,groupSize=0) {
  const t=flightTimes(f),segment=groupSize>0;
  const city=code=>esc(airportCity(code));
  const original=isDiversion(f)&&f.arr!==root.arr?root.arr:'';
- const place=(code,label,previous='',placeholder=false)=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
-  (previous?'<small class="board-original"'+(placeholder?' aria-hidden="true"':' title="'+city(previous)+'"')+'><del>'+city(previous)+'</del></small>':'')+
-  '<strong class="board-city">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span></td>';
+ const place=(code,label,previous='')=>'<td class="board-place"><span class="board-compact-label">'+label+'</span>'+
+  '<strong class="board-city board-primary" title="'+city(code)+'">'+city(code)+'</strong><span class="board-route">'+codeLabel(code)+'</span>'+
+  (previous?'<small class="board-original" title="'+city(previous)+'"><del>'+city(previous)+'</del></small>':'')+'</td>';
  const time=(planned,actual,estimated=false)=>{
-  const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&(estimated||planned!==actual);
-  const clock=stamp=>{
-   if(!Number.isFinite(stamp))return '—';
-   const iso=new Date(stamp).toISOString(),day=iso.slice(0,10);
-   if(day>=date)return formatTime(stamp,date);
-   return '<span class="board-dated-clock"><span class="board-clock-date">'+displayDate(day)+'</span> <span>'+iso.slice(11,16)+'</span></span>';
-  };
-  const plan=changed?'<del>'+clock(planned)+'</del>':segment&&Number.isFinite(actual)?'<span class="muted">'+clock(planned)+'</span>':'';
-  return '<span class="board-time">'+plan+
-   '<strong class="'+actualTimeTone(planned,actual,estimated)+'">'+clock(Number.isFinite(actual)?actual:planned)+'</strong>'+
+  const changed=Number.isFinite(planned)&&Number.isFinite(actual)&&planned!==actual;
+  const result=Number.isFinite(actual)?actual:planned;
+  const utcDate=stamp=>Number.isFinite(stamp)?new Date(stamp).toISOString().slice(0,10):'';
+  const resultDate=utcDate(result),planDate=utcDate(planned);
+  const differentDates=changed&&planDate!==resultDate;
+  const firstDate=differentDates?planDate:resultDate&&resultDate<date?resultDate:'';
+  const dayLabel=day=>'<span class="board-clock-date">'+displayDate(day)+'</span>';
+  const clock=(stamp,day,struck=false)=>Number.isFinite(stamp)?formatTime(stamp,day<date?day:date,struck):'—';
+  return '<span class="board-time">'+(firstDate?dayLabel(firstDate):'')+
+   (changed?'<span class="board-plan board-primary">'+clock(planned,planDate,true)+'</span>':'')+
+   (differentDates?dayLabel(resultDate):'')+
+   '<strong class="'+(changed?'':'board-primary ')+actualTimeTone(planned,actual,estimated)+'">'+clock(result,resultDate)+'</strong>'+
    (estimated?'<small>'+tr('Расчётное')+'</small>':'')+'</span>';
  };
  const actualArrival=t.actualArrival;
@@ -173,16 +175,16 @@ function boardRow(root,f,date,index,groupSize=0) {
  const difference=segment?legArrivalDelay(f):arrivalDelay(root);
  const badges=isDiversion(f)
   ?(legFlown(f)?badgeForStatus('Выполнен'):'')+badgeForStatus(status)
-  :badgeForStatus(status)+arrivalDifferenceBadge(difference,segment?'По участку':'');
+  :badgeForStatus(status)+arrivalDifferenceBadge(difference);
  const color=segment?(original?'board-diverted-leg':'board-leg'):difference>0?'arrival-late':statusColors[status]||'';
  const label=tr('Открыть рейс')+' · '+flightNumber(root);
  const arrow=!segment||index===groupSize-1?'<td'+(segment?' class="board-group-action" rowspan="'+groupSize+'"':'')+
   '><button data-flight="'+esc(root.id)+'"'+(segment?' data-show-continuation':'')+' aria-label="'+label+'">→</button></td>':'';
  return '<tr class="'+color+'"><td>'+time(t.scheduledDeparture,preflightStatuses.includes(f.status)?NaN:t.actualDeparture)+'</td>'+
-  place(f.dep,tr('Отправление'),original,true)+place(f.arr,tr('Назначение'),original)+arrival+
-  '<td><strong>'+flightNumber(root)+'</strong>'+
+  place(f.dep,tr('Отправление'))+place(f.arr,tr('Назначение'),original)+arrival+
+ '<td><strong class="board-primary board-number" title="'+flightNumber(root)+'">'+flightNumber(root)+'</strong>'+
   '<small class="flight-kind">'+(segment?'<span>'+tr('Участок')+' '+(index+1)+'</span><span class="board-leg-type">'+esc(tr(flightType(f)))+'</span>':esc(tr(flightType(f))))+'</small></td>'+
-  '<td class="board-aircraft"><span class="aircraft-model">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td>'+
+  '<td class="board-aircraft"><span class="aircraft-model board-primary" title="'+esc(aircraftModel(aircraftFor(f.tail)))+'">'+esc(aircraftModel(aircraftFor(f.tail)))+'</span><small>'+esc(f.tail)+'</small></td>'+
   '<td><div class="flight-badges">'+badges+'</div></td>'+arrow+'</tr>';
 }
 

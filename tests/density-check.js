@@ -217,6 +217,7 @@ async function reviewCompletedRoute(view){
  const board=()=>document.querySelector('.board-linked');
  check(board().dataset.arrival==='on-time'&&board().rows[0].querySelector('.badge.late')&&
   board().rows[1].querySelector('.badge.diverted'),'early group can have late and diverted leg badges');
+ check(!board().rows[0].querySelector('.badge.late').textContent.includes(tr('По участку')),'journal delay has no leg prefix');
  const offsets=()=>[...board().rows[0].cells[3].querySelectorAll('.day-offset')].map(e=>e.textContent);
  const alternateBadges=()=>[...board().rows[1].querySelectorAll('.badge')].map(e=>e.textContent);
  check(offsets().join() === '+1,+1','planned and actual arrival use the next-day badge');
@@ -235,10 +236,13 @@ async function reviewCompletedRoute(view){
   journalDate=date;render();
   check(board().rows.length===2,'date filter retains both legs across midnight');
   if(date==='2026-12-07'){
-   check(board().rows[1].cells[0].querySelector('.board-dated-clock')?.textContent.includes('06.12.2026'),'earlier departure shows full calendar date');
+   const departure=board().rows[1].cells[0];
+   check([...departure.querySelectorAll('.board-clock-date')].map(el=>el.textContent).join()==='06.12.2026',
+    'earlier departure shows one shared calendar date');
+   check(departure.querySelector('del')?.textContent==='16:00','only the changed planned clock is struck');
    check(!board().querySelector('.day-offset')?.textContent.startsWith('-'),'logbook has no negative day badges');
   }
-  for(const stamp of board().querySelectorAll('.board-dated-clock > span')){
+  for(const stamp of board().querySelectorAll('.board-clock-date,.board-time .clock-stamp')){
    const text=document.createRange();text.selectNodeContents(stamp);
    check(text.getBoundingClientRect().right<=stamp.closest('td').getBoundingClientRect().right+1,'overnight date and time fit within the journal cell');
   }
@@ -266,27 +270,32 @@ async function reviewCompletedRoute(view){
  reloaded.continuation.ata='03:45';data.flights=[reloaded];
  page=view==='home-full-route'?'home':'center';render();
  if(view==='home-full-route'){
-  const endpointCodes=()=>[...document.querySelectorAll('.route-summary-endpoint .code b')].map(e=>e.textContent).join();
-  const clockValues=()=>[...document.querySelectorAll('.route-summary-endpoint .time .clock-value')].map(e=>e.textContent).join();
-  const weatherCodes=()=>[...document.querySelectorAll('.route-weather-area [data-weather-code]')].map(e=>e.dataset.weatherCode).join();
+  const home=byId('main');
+  const endpointCodes=()=>[...home.querySelectorAll('.route-summary-endpoint .code b')].map(e=>e.textContent).join();
+  const clockValues=()=>[...home.querySelectorAll('.route-summary-endpoint .time .clock-value')].map(e=>e.textContent).join();
+  const weatherCodes=()=>[...home.querySelectorAll('.route-weather-area [data-weather-code]')].map(e=>e.dataset.weatherCode).join();
   check(endpointCodes()==='HEGN,UUEE'&&weatherCodes()==='HEGN,UUEE'&&clockValues()==='16:04,03:45','home endpoints, weather and actual times use the original airports');
-  check(document.querySelector('.route-stop').textContent===airportCity('USPP')&&!document.querySelector('.route-chain'),'home labels the stop by city only');
-  check(!document.querySelector('.flight-summary-badges').textContent.includes(tr('По рейсу')),'home does not repeat the badge scope');
-  check(!document.querySelector('.flight-summary-facts .flight-fact-note'),'home shows only the model');
+  check(home.querySelector('.route-stop').textContent===airportCity('USPP')&&!home.querySelector('.route-chain'),'home labels the stop by city only');
+  check(!home.querySelector('.flight-summary-badges').textContent.includes(tr('По рейсу')),'home does not repeat the badge scope');
+  check(!home.querySelector('.flight-summary-facts .flight-fact-note'),'home shows only the model');
   const second={date:'2026-12-06',std:'21:00',sta:'22:00',atd:'21:08',ata:'22:08',status:'Уход на запасной',diversionAirport:'USPP'};
   const waiting={...reloaded,divertedLegs:[second],continuation:null};
   data.flights=[waiting];render();
-  const stops=[...document.querySelectorAll('.route-stop')];
+  const stops=[...home.querySelectorAll('.route-stop')];
   const rail=byId('flightTrack').getBoundingClientRect(),width=rail.width;
   check(stops.length===2&&stops.every((stop,i)=>stop.dataset.airport==='USPP'&&
    Math.abs(stop.getBoundingClientRect().left+stop.offsetWidth/2-(rail.left+width*(i+1)/3))<2),'repeat landing has its own equally spaced stop');
+  const labels=stops.map(stop=>stop.firstElementChild.getBoundingClientRect());
+  const marker=home.querySelector('.flight-marker').getBoundingClientRect();
+  check(labels.every(label=>label.top>=marker.bottom-1)&&
+   (labels[0].right<=labels[1].left+1||labels[0].bottom<=labels[1].top+1),'landing captions clear the plane and one another');
   check(Math.abs(Number(byId('flightTrack').getAttribute('aria-valuenow'))-200/3)<.1&&clockValues()==='16:04,23:48',
    'waiting stays at the latest landing and original arrival is still planned');
   data.flights=[reloaded];render();
  }else{
   check(document.querySelector('.route-chain').textContent.includes('HEGN')&&document.querySelector('.route-chain [aria-current]').textContent.includes('UUEE'),'full route and highlighted last leg');
  }
- const pill=document.querySelector('.flight-summary-badges');
+ const pill=byId('main').querySelector('.flight-summary-badges');
  check(getComputedStyle(pill).overflow==='hidden'&&pill.children.length===2,'joined pill clips both fills');
  if(view==='home-full-route')return;
  const initialTheme=daylightPreference;

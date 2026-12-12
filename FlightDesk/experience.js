@@ -375,22 +375,23 @@ function passengerAchievements(rows){
   const earned=passengers>=goal,locked=!earned&&goal!==nextGoal;
   const target=format.format(goal);
   const description=tr('Перевези {count} пассажиров').replace('{count}',target);
-  const content=`<span class="achievement-mark" aria-hidden="true">${navIcon('pilot')}</span><div>
-  <strong>${tr(title)}</strong><small>${description}</small>`;
-  if(locked)return `<article class="achievement passenger-achievement is-locked" data-passenger-goal="${goal}">
-   <div class="locked-achievement-content" aria-hidden="true">${content}</div></div>
-   <span class="achievement-lock" role="img" aria-label="${esc(tr('Закрытое достижение')+' · '+tr(title))}">${navIcon('lock')}</span></article>`;
   const current=Math.min(passengers,goal);
-  return `<article class="achievement passenger-achievement${earned?' earned':''}" data-passenger-goal="${goal}">${content}
-  <progress max="${goal}" value="${current}" aria-label="${description}"></progress><small>${format.format(current)} / ${target}${earned?' · '+tr('Достигнуто'):''}</small></div></article>`;
+  return `<article class="achievement passenger-achievement${earned?' earned':locked?' is-locked':''}" data-passenger-goal="${goal}">
+   <div class="passenger-achievement-content"${locked?' aria-hidden="true"':''}>
+    <span class="achievement-mark" aria-hidden="true">${navIcon('pilot')}</span>
+    <strong>${tr(title)}</strong><small>${description}</small>
+    ${locked?'':`<progress max="${goal}" value="${current}" aria-label="${description}"></progress>
+    <small>${format.format(current)} / ${target}${earned?' · '+tr('Достигнуто'):''}</small>`}
+   </div>${locked?`<span class="achievement-lock" role="img" aria-label="${esc(tr('Закрытое достижение')+' · '+tr(title))}">${navIcon('lock')}</span>`:''}</article>`;
  }).join('');
 }
 function achievementPanel() {
  const rows=summaryFlights(),{countries,continents}=travelAchievements(rows);
- const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Еще не посещен"))+'</small></div></article>';
+ const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Ещё не посещён"))+'</small></div></article>';
  const flag=code=>[...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
- return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+continents.size+' / '+Object.keys(countryGroups).length+'</h3>'+
- '<div class="achievement-grid continent-achievements">'+Object.keys(countryGroups).map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
+ const regions=Object.keys(countryGroups);
+ return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+regions.filter(r=>continents.has(r)).length+' / '+regions.length+'</h3>'+
+ '<div class="achievement-grid continent-achievements">'+regions.map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+
  `<h3 class="facts">${tr("Страны и территории ·")} `+countries.size+' / '+countryContinents.size+'</h3>'+
  (countries.size?'<div class="achievement-grid" tabindex="0" role="region" aria-label="'+tr('Достижения')+'">'+[...countries].sort(([a],[b])=>countryName(a).localeCompare(countryName(b),appLanguage())).map(([c,date])=>tile(`${tr("Посетил:")} `+countryName(c),flag(c),date)).join('')+'</div>':`<p class="muted">${tr("Достижения появятся после прибытия в пункт назначения.")}</p>`)+
  `<h3 class="facts">${tr('Пассажиры')}</h3><div class="achievement-grid" tabindex="0" role="region" aria-label="${tr('Достижения по пассажирам')}">${passengerAchievements(rows)}</div></section>`;
