@@ -1,5 +1,25 @@
 # История выпусков
 
+## v0.7.8
+
+- При изменении профиля сохраняются дополнительные данные журнала и архивных аэропортов.
+- Если журнал не изменился, фоновая синхронизация проверяет только его версию.
+- Правки во время синхронизации сохраняются на компьютере до отправки.
+- Повреждённая копия больше не заменяет журнал.
+- Налёт после посадки перестал расти при неполных данных об уходе на запасной.
+- Отменённые участки больше не влияют на подсчёт пассажиров и посадок.
+- Обратная связь открывается в GitHub Issues.
+
+### English
+
+- Profile changes preserve extra logbook and archived airport data.
+- Background sync checks only the version when the logbook is unchanged.
+- Edits made during sync stay on your computer until uploaded.
+- Invalid backups no longer replace the logbook.
+- Flight time stops increasing after landing even when diversion times are missing.
+- Cancelled legs no longer affect passenger and landing totals.
+- Feedback now opens GitHub Issues.
+
 ## v0.7.7
 
 - Журнал использует общие колонки для обычных рейсов и рейсов с несколькими участками.
