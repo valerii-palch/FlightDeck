@@ -314,8 +314,9 @@ function routeLocalTime(code,stamp,date,arriving) {
  if(!local)return '—';
  const wall=Date.parse(local+':00Z'),offset=Math.round((wall-stamp)/minute),absolute=Math.abs(offset);
  const gmt='GMT'+(offset<0?'−':'+')+Math.floor(absolute/60)+(absolute%60?':'+String(absolute%60).padStart(2,'0'):'');
- const time=formatTime(wall,date);
- return arriving?time+' · '+gmt:gmt+' · '+time;
+ const zone='<span>'+gmt+'</span>',time=formatTime(wall,date);
+ const separator=' <span aria-hidden="true">·</span> ';
+ return arriving?time+separator+zone:zone+separator+time;
 }
 function routeAirportName(code){
  const name=airportName(code)||'—';

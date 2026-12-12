@@ -1,5 +1,17 @@
 # История выпусков
 
+## v0.7.6
+
+- В журнале содержимое строк и кнопки подробностей выровнены по вертикальному центру.
+- Строки настроек и карточки тем стали просторнее, кнопка закрытия видна при прокрутке.
+- На главной выровнены строки местного времени, города и коды аэропортов.
+
+### English
+
+- Logbook row contents and detail buttons are vertically centered.
+- Settings rows and theme cards have more room, and the close button stays visible while scrolling.
+- Local times, city names and airport codes align on the home screen.
+
 ## v0.7.5
 
 - Выровнены строки журнала и упрощены даты, время и плашки.

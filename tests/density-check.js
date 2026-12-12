@@ -75,6 +75,9 @@ async function densityView(name) {
 function densityGeometry(name){
  const failures=[];
  const visible=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+ const rect=e=>e.getBoundingClientRect();
+ const middle=r=>(r.top+r.bottom)/2;
+ const apart=(x,y)=>Math.abs(x-y)>1;
  for(const e of document.querySelectorAll('.sidebar .nav-label'))if(e.scrollWidth>e.clientWidth+1)failures.push('menu clips '+e.textContent);
  const d=byId('dialog');if(d.open){const r=d.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth+1)failures.push('dialog outside viewport');}
  if(name.startsWith('home')||name==='empty-home'){
@@ -87,6 +90,36 @@ function densityGeometry(name){
    if([latest.top-activity.top,latest.bottom-airports.bottom,fleetCard.top-activity.bottom-gap,airports.top-fleetCard.bottom-gap].some(delta=>Math.abs(delta)>1))failures.push('dashboard edges and gaps misaligned');
   }
   if(name==='empty-home'&&document.querySelector('.flight-summary-number button'))failures.push('empty flight has a link');
+  const endpoints=[...byId('main').querySelectorAll('.route-summary-endpoint')];
+  if(endpoints.length===2){
+   for(const selector of ['.route-local .clock-value','.route-city','.code b']){
+    const [dep,arr]=endpoints.map(e=>e.querySelector(selector));
+    if(dep&&arr&&apart(rect(dep).top,rect(arr).top))failures.push('route height '+selector);
+   }
+   endpoints.forEach((e,i)=>{
+    const edge=i?'right':'left';
+    if(['.time','.route-local','.code b'].some(s=>apart(rect(e.querySelector(s))[edge],rect(e.firstElementChild)[edge])))failures.push('route edge '+edge);
+   });
+  }
+ }
+ if(name.includes('journal')&&innerWidth>720){
+  for(const row of byId('main').querySelectorAll('.flight-board tbody tr')){
+   for(const cell of row.cells){
+    const children=[...cell.children].filter(visible);
+    if(!children.length)continue;
+    const bounds=cell.rowSpan>1?rect(row.parentElement):rect(row);
+    const center=(rect(children[0]).top+rect(children.at(-1)).bottom)/2;
+    if(apart(center,middle(bounds)))failures.push('journal content off center in column '+(cell.cellIndex+1));
+   }
+  }
+ }
+ if(name==='settings'){
+  const list=d.querySelector('.settings-list'),close=d.querySelector('.settings-header button');
+  const before=rect(close).top;
+  list.scrollTop=list.scrollHeight;
+  if(apart(rect(close).top,before)||rect(close).bottom>innerHeight)failures.push('settings close button moves while scrolling');
+  if([...list.querySelectorAll('button.settings-row,.theme-choice')].some(e=>rect(e).height<44))failures.push('settings controls too short');
+  list.scrollTop=0;
  }
  if(name.startsWith('loading')){const e=formBody();if(innerHeight>=620&&e.scrollHeight>e.clientHeight+1)failures.push('loading scroll '+e.scrollHeight+'/'+e.clientHeight);}
  const main=byId('main');if(main&&main.scrollWidth>main.clientWidth+1)failures.push('main horizontal overflow '+main.scrollWidth+'/'+main.clientWidth);

@@ -699,8 +699,8 @@ button:not(.icon-button,.sidebar-sync), input:not([type="checkbox"],[type="radio
 .flight-board th,.flight-board .aircraft-model { white-space:normal; }
 .flight-board .aircraft-model,.flight-board .board-route { overflow-wrap:anywhere; }
 .flight-board td:nth-child(8) { padding-inline:2px; }
-.flight-board td:nth-child(8) button { width:100%; padding-inline:1px; }
-.flight-board tbody td { vertical-align:top; }
+.flight-board td:nth-child(8) button { display:block; width:100%; padding-inline:1px; }
+.flight-board tbody td { vertical-align:middle; }
 
 .flight-board .board-time strong { white-space:normal; }
 .flight-board .flight-kind { white-space:normal; }
@@ -1838,7 +1838,6 @@ dialog[data-layout="update"] .release-details { padding:18px; border:1px solid v
 .flight-board .board-linked .board-time > * { min-width:0; max-width:100%; white-space:normal; }
 .flight-board .board-linked .flight-kind { font-size:clamp(10px,1.08vw,13px); overflow:visible; overflow-wrap:anywhere; }
 .board-leg-type { display:block; }
-.flight-board .board-linked .board-group-action { vertical-align:middle; }
 .flight-board .board-linked .board-original {
  margin-top:4px; font-size:11px; line-height:14px; white-space:normal; overflow-wrap:anywhere;
 }
@@ -2703,6 +2702,15 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
 #main .flight-summary .route-summary-endpoint > small:first-child { grid-row:1; }
 #main[data-page="home"] .flight-time-stack { line-height:1; }
 #main[data-page="home"] .flight-time-stack .clock-value { line-height:inherit; }
+#main[data-page="home"] .route-summary-endpoint > :is(.flight-time-stack,.route-local,.code) {
+ justify-self:stretch;
+}
+#main[data-page="home"] .route-summary-endpoint > .flight-time-stack { justify-content:flex-start; }
+#main[data-page="home"] .route-local {
+ display:flex; flex-wrap:wrap; align-items:center; min-height:20px; gap:0 .32em;
+}
+#main[data-page="home"] .route-arrival > .route-local { justify-content:flex-end; }
+#main[data-page="home"] .route-summary-endpoint > .code { flex-wrap:nowrap; }
 #main[data-page="home"] .route-rail { width:min(100%,220px); justify-self:center; padding-inline:10px; }
 #main[data-page="home"] .route-rail .flight-track-fill { background:var(--blue); }
 #main[data-page="home"] .route-rail .flight-marker {
@@ -2743,6 +2751,14 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
 }
 .flight-board .board-linked tr:not(:last-child) td:not(.board-group-action) { border-bottom-color:transparent; }
 .flight-board .board-linked .board-group-action { padding-inline-start:6px; }
+@media (max-width:720px) {
+ .flight-board tbody tr { align-items:center; }
+ .flight-board .board-linked tr:not(:last-child) {
+  position:static;
+  background:linear-gradient(90deg,transparent,var(--glass-border) 20% 80%,transparent) bottom/100% 1px no-repeat;
+ }
+ .flight-board .board-linked tr:not(:last-child)::after { content:none; }
+}
 .board-time .clock-stamp { gap:4px; }
 .board-clock-date { color:var(--muted); font-size:var(--text-caption); line-height:16px; }
 .board-time { gap:4px; }
@@ -2752,9 +2768,6 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
  .flight-board { --board-line:26px; }
  .flight-board .board-primary { display:block; line-height:var(--board-line); }
  .flight-board :is(.board-city,.aircraft-model,.board-number) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
- .flight-board tr:has(.board-time > .board-clock-date:first-child) > td:not(:has(.board-time > .board-clock-date:first-child),.board-group-action) {
-  padding-top:32px;
- }
  .flight-board .flight-badges { gap:4px; }
  .flight-board .flight-badges .badge:first-child { min-height:var(--board-line); align-content:center; }
  .flight-board :is(.flight-kind,.board-aircraft > small,.board-route) { margin-top:4px; line-height:1.3; }
@@ -2770,20 +2783,25 @@ body .badge.cancelled { --status-highlight:#864655; --status-base:#4b2635; }
  .flight-board .board-time .day-offset { min-width:20px; padding-inline:3px; }
 }
 
-.settings-list { display:grid; }
-.settings-list-section { display:grid; gap:1px; padding:9px 0; }
+dialog[data-layout="settings"][open] {
+ display:grid; grid-template-rows:auto minmax(0,1fr); overflow:hidden;
+}
+dialog[data-layout="settings"] .settings-header { align-items:center; margin-bottom:8px; }
+dialog[data-layout="settings"] .settings-header h2 { margin:0; }
+.settings-list { display:grid; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.settings-list-section { display:grid; gap:4px; padding:11px 0; }
 .settings-list-section + .settings-list-section { border-top:1px solid var(--glass-border); }
-.settings-list-section h3 { margin:2px 8px; color:var(--muted); font-size:var(--text-caption); }
+.settings-list-section h3 { margin:2px 10px 4px; color:var(--muted); font-size:var(--text-caption); }
 dialog[data-layout="settings"] .settings-row {
  display:grid; grid-template-columns:18px minmax(0,1fr) auto; align-items:center; gap:10px;
- padding:6px 8px; text-align:start; min-height:32px; border:1px solid transparent;
+ padding:10px; text-align:start; min-height:44px; border:1px solid transparent;
  border-radius:8px; background:transparent; box-shadow:none;
 }
 dialog[data-layout="settings"] button.settings-row:hover { background:var(--control-glass); }
 .settings-row svg { width:18px; height:18px; color:var(--blue); }
 .settings-row small,.settings-chevron { color:var(--muted); text-align:end; }
-.theme-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; padding:3px 8px 0; }
-.theme-choice { position:relative; display:flex; align-items:center; justify-content:space-between; padding:6px 9px; gap:6px; border:1px solid var(--glass-border); border-radius:8px; cursor:pointer; }
+.theme-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding:4px 10px; }
+.theme-choice { position:relative; display:flex; align-items:center; justify-content:space-between; min-height:52px; padding:10px 12px; gap:6px; border:1px solid var(--glass-border); border-radius:8px; cursor:pointer; }
 .theme-choice:hover { background:var(--control-glass); }
 .theme-choice input { position:absolute; width:1px; height:1px; min-height:0; padding:0; opacity:0; }
 .theme-choice:has(:checked) { color:inherit; background:var(--control-glass); border-color:var(--blue); }
