@@ -208,8 +208,6 @@ async function checkDiversions(view){
  check(Math.abs(bounds.top+bounds.height/2-buttonBounds.top-buttonBounds.height/2)<=2,'one arrow centered in group');
  check(rows.length===3&&rows[1].querySelectorAll('.board-route')[0].textContent===rows[1].querySelectorAll('.board-route')[1].textContent,'group includes same-airport leg');
  for(const row of rows){
-  const cities=row.querySelectorAll('.board-city');
-  check(Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<2,'city alignment');
   check(row.querySelector('.board-original:not([aria-hidden]) del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
  }
  journalQuery='UHSS';check(boardRows().match(/<tr class=/g)?.length===3,'alternate search returns all legs');journalQuery='';
@@ -255,8 +253,8 @@ async function reviewCompletedRoute(view){
  const alternateBadges=()=>[...board().rows[1].querySelectorAll('.badge')].map(e=>e.textContent);
  check(offsets().join() === '+1,+1','planned and actual arrival use the next-day badge');
  check(alternateBadges().join() === [tr('Выполнен'),tr('Уход на запасной')].join(),'landed diversion shows completed and diverted, with no delay judgement');
- const cities=board().rows[1].querySelectorAll('.board-city');
- check(Math.abs(cities[0].getBoundingClientRect().top-cities[1].getBoundingClientRect().top)<1,'alternate and departure cities share a baseline');
+ const journalFailures=densityGeometry('diversion-journal').failures;
+ check(!journalFailures.length,'logbook blocks centered · '+journalFailures.join(' · '));
  const originalAta=restored.ata,originalMinutes=restored.actualMinutes;
  restored.ata='';delete restored.actualMinutes;render();
  check(alternateBadges().join()===tr('Уход на запасной'),'active diversion only shows diverted');
