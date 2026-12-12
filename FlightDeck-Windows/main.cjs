@@ -61,7 +61,7 @@ protocol.registerSchemesAsPrivileged([
 
 function openExternalLink(url, window) {
   const parsed = URL.parse(url);
-  if (parsed?.protocol === 'https:' || parsed?.protocol === 'mailto:' && parsed.pathname.toLowerCase() === 'valvah2000@gmail.com') {
+  if (parsed?.protocol === 'https:') {
     shell.openExternal(url).catch(() => {
       if (!window.isDestroyed()) {
         window.webContents.executeJavaScript("notice(tr('Не удалось открыть ссылку в браузере.'))").catch(() => {});

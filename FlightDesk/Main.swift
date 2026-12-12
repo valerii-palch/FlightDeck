@@ -366,10 +366,10 @@ final class FlightDesk: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNav
         if action.navigationType == .linkActivated, action.sourceFrame.isMainFrame,
            let url = action.request.url,
            action.sourceFrame.request.url == Bundle.main.url(forResource: "FlightDesk", withExtension: "html"),
-           (url.scheme == "mailto" && !url.path.isEmpty ||
-            url.scheme == "https" && url.host == "mail.google.com") {
+           url.scheme == "https", url.host == "github.com",
+           url.path == "/valerii-palch/FlightDeck/issues/new/choose" {
             if !NSWorkspace.shared.open(url) {
-                webView.evaluateJavaScript("notice(tr('Открой ссылку Gmail в форме обратной связи.'))")
+                webView.evaluateJavaScript("notice(tr('Не удалось открыть ссылку в браузере.'))")
             }
             decisionHandler(.cancel)
             return

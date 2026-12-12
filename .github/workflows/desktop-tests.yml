@@ -10,10 +10,14 @@ on:
       - 'tests/**'
       - '.github/workflows/desktop-tests.yml'
   workflow_dispatch:
+concurrency:
+  group: desktop-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   mac:
+    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +52,7 @@ jobs:
             tests/ui-artifacts/*.png
             tests/ui-artifacts/density-results.jsonl
   windows:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

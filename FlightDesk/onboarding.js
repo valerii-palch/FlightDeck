@@ -1,4 +1,3 @@
-const feedbackEmail='valvah2000@gmail.com';
 const tourStorageKey='flightdeck.onboarding.v1';
 let tourRoot=null,tourIndex=0,tourReturnPage='home',tourReturnState,tourFrame,tourResizeObserver,tourTarget,tourWatch,tourLastBounds;
 const tourSteps=[
@@ -135,23 +134,7 @@ function startTour(){
  showTourStep();
 }
 function openFeedback(){
- openDialog('<h2>'+tr('Обратная связь')+'</h2><form id="feedbackForm" class="stack"><label>'+tr('Тема')+'<input name="subject" required maxlength="120" value="FlightDeck"></label><label>'+tr('Сообщение')+'<textarea name="message" required maxlength="5000" rows="6"></textarea></label><p class="muted">'+tr('Откроется черновик письма. Отправь его из почты, чтобы сообщение дошло.')+'</p><p class="muted">'+tr('Получатель')+': '+feedbackEmail+'</p><div class="controls"><button class="primary">'+tr('Открыть письмо')+'</button><button type="button" data-action="close">'+tr('Отмена')+'</button></div><a id="gmailFeedback" href="https://mail.google.com/mail/u/0/#inbox" rel="noopener" hidden>'+tr('Написать через Gmail')+'</a></form>');
- const form=byId('feedbackForm');
- const prepareDraft=()=>{
-  const subject=form.elements.subject.value.trim(),message=form.elements.message.value.trim();
-  if(!message){form.elements.message.setCustomValidity(tr('Напиши сообщение.'));form.reportValidity();return null;}
-  const body=message+'\n\nFlightDeck v__VERSION__ · '+appLanguage()+'\n'+navigator.platform;
-  const params=new URLSearchParams({subject:'FlightDeck · '+subject,body});
-  const gmail=byId('gmailFeedback');gmail.href='https://mail.google.com/mail/?view=cm&fs=1&to='+encodeURIComponent(feedbackEmail)+'&su='+encodeURIComponent('FlightDeck · '+subject)+'&body='+encodeURIComponent(body);gmail.hidden=false;
-  return 'mailto:'+feedbackEmail+'?'+params.toString().replaceAll('+','%20');
- };
- form.onsubmit=event=>{
-  event.preventDefault();
-  const address=prepareDraft();if(!address)return;
-  const link=document.createElement('a');link.href=address;document.body.append(link);link.click();link.remove();
- };
- byId('gmailFeedback').onclick=event=>{if(!form.reportValidity()||!prepareDraft())event.preventDefault();};
- form.elements.message.oninput=()=>form.elements.message.setCustomValidity('');
+ openDialog('<h2>'+tr('Обратная связь')+'</h2><div class="controls"><a class="primary" href="https://github.com/valerii-palch/FlightDeck/issues/new/choose">'+tr('Открыть на GitHub')+'</a><button type="button" data-action="close">'+tr('Отмена')+'</button></div>');
 }
 document.addEventListener('click',event=>{
  const action=event.target.closest('[data-action]')?.dataset.action;

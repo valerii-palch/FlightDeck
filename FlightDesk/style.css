@@ -1713,11 +1713,6 @@ dialog[data-layout="flight"]:has([data-planning])[open] { display:grid; grid-tem
 #splash.ready::before { content:none; }
 #splash.ready .splash-progress span { animation:none; transform:scaleX(1); }
 @media(prefers-reduced-motion:reduce) { #splash { transition:none; } }
-.sidebar-footer .app-credit {
- padding:7px 12px 0; color:var(--muted); font-size:12px;
- font-weight:800; letter-spacing:-.025em; line-height:1.2;
-}
-.sidebar-footer .app-credit + .version { padding-top:2px; }
 .airport-grid > .panel { margin:0; }
 .airport-preview { display:flex; flex-direction:column; gap:12px; }
 .airport-preview .airport-photo { margin:0; }
@@ -2173,7 +2168,6 @@ main[data-page="home"] .dashboard-activity .activity-chart,main[data-page="home"
  .sidebar .sidebar-fleet button.tail { min-height:38px; padding:4px 8px; }
  .sidebar-fleet,.sidebar-footer { padding-top:7px; gap:2px; }
  .sidebar-fleet h2 { padding:0 8px 2px; }
- .sidebar-footer .app-credit { padding-top:4px; font-size:11px; }
 }
 
 main[data-page="home"] .flight-route-summary { padding:2px 0; row-gap:2px; }
@@ -2210,7 +2204,7 @@ body :is(.flight-board td,.journal-table td) { padding-block:12px; }
 .sidebar .sidebar-pages button[data-page],.sidebar .sidebar-toolbar .sidebar-new { font-size:15px; gap:9px; padding-inline:8px; min-height:40px; }
 .sidebar .nav-label { overflow:visible; text-overflow:clip; white-space:normal; }
 .sidebar .sidebar-fleet button.tail { font-size:14px; min-height:52px; padding:7px 8px; }
-.sidebar .tail small,.sidebar .tail .tail-registration,.sidebar .sidebar-sync,.sidebar-footer .app-credit { font-size:var(--text-caption); }
+.sidebar .tail small,.sidebar .tail .tail-registration,.sidebar .sidebar-sync { font-size:var(--text-caption); }
 .sidebar-pages .nav-glyph { width:27px; height:27px; }
 .sidebar-pages .nav-glyph svg { width:20px; height:20px; }
 main[data-page="home"] { max-width:1280px; padding:14px 18px 20px; height:auto; min-height:0; max-height:none; }

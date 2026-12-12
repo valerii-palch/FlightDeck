@@ -14,3 +14,7 @@ FlightDesk/__pycache__/
 /AGENTS.md
 /FlightDeck-iOS/
 /tests/ui-artifacts/
+
+/generated_images/
+/library-read-*/
+/previews/

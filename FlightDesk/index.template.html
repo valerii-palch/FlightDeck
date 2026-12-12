@@ -77,7 +77,7 @@ __AIRCRAFT__
 const aircraftModel = a => a.type;
 const aircraftDisplayName = a => a.airframeName?.[appLanguage()] || '';
 const aircraftFor = tail => fleet.find(a=>a.tail===tail);
-const appCredit = '<small class="app-credit">by Valerii Vakhrushev</small><small class="version">v__VERSION__</small>';
+const appVersionFooter = '<small class="version">v__VERSION__</small>';
 const statuses = ['Запланирован','Подготовка','Загрузка багажа','Идет посадка','Посадка завершена','Вылетел','Выполнен','Уход на запасной','Отменен','Задержан'];
 const stages = [['fuel','Начало заправки',50],['bags','Начало загрузки багажа',35],['board','Начало посадки',30],['close','Окончание посадки',10]];
 const preparationOffset=(f,key,offset)=>key==='fuel'&&aircraftFor(f.tail)?.short!=='A321'?offset*2:offset;
@@ -550,7 +550,7 @@ function renderSidebar(){
  const [syncState,syncLabel]=cloudIndicator();
  sidebar.querySelector('.sidebar-footer').innerHTML=
  '<div class="sidebar-sync" id="sidebarSync" data-state="'+syncState+'"><span aria-hidden="true"></span><span role="status">'+syncLabel+'</span></div>'+
- (isWindowsDesktop?`<button type="button" id="sidebarSyncAction" data-action="resolve-sync"${syncState==='choice'?'':' hidden'}>${tr('Сравнить копии')}</button>`:'')+appCredit;
+ (isWindowsDesktop?`<button type="button" id="sidebarSyncAction" data-action="resolve-sync"${syncState==='choice'?'':' hidden'}>${tr('Сравнить копии')}</button>`:'')+appVersionFooter;
 }
 function preparePageMotion(main,workspace){
  pageMotion?.cancel();
