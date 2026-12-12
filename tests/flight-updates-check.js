@@ -50,16 +50,14 @@ async function verifyFlightUpdates(language='ru'){
  daylightPreference=previousPreference;updateDaylight();byId('dialog').close();await wait(30);
  page='home';render();editFlight();let form=byId('editForm');
  check(form.closest('#main[data-page="planner"]')&&!byId('dialog').open,'new flight opens as a page');
- check(document.querySelectorAll('#plannerWeather [data-weather-placeholder]').length===2,'both empty route weather slots remain visible');
- const reservedHeight=byId('plannerWeather').getBoundingClientRect().height;fill(form);
- check(Math.abs(byId('plannerWeather').getBoundingClientRect().height-reservedHeight)<2,'weather slots do not resize when selecting airports');
+ check(!form.querySelector('.aviation-weather')&&!activeWeatherCodes().length,'new planner has no weather panels or requests');
+ fill(form);refreshAviationWeather();await wait(350);
+ check(!form.querySelector('.aviation-weather')&&!activeWeatherCodes().length,'selecting airports does not request weather');
  check(form.elements.localArrival.value==='06:00'&&form.elements.staDate.value==='01.01.2027','local arrival and UTC year rollover');
  check(form.elements.pax.value>=146,'morning arrival passenger peak');
  check(!byId('plannerReturn'),'return action is absent from editor');
  const routeInputs=[...form.querySelectorAll('.planner-route-fields input[name]')].map(e=>e.name);
  check(routeInputs.join('|')==='dep|arr|date|staDate|std|sta|localDeparture|localArrival','route inputs follow airport, UTC date, UTC time, Local rows');
- check(Boolean(byId('plannerWeather').compareDocumentPosition(form.querySelector('.planner-route-fields'))&Node.DOCUMENT_POSITION_FOLLOWING),'weather is above route');
- check(!byId('plannerWeather').querySelector('.weather-forecast'),'creation has METAR without TAF block');
  check(form.querySelector('.planner-route-options select').name==='type'&&form.querySelectorAll('.planner-route-options select')[1].name==='status','matching type/status cards');
 
  set(form,'status','Выполнен');byId('plannerNext').click();
@@ -267,7 +265,88 @@ async function verifyFlightUpdates(language='ru'){
  set(form,'pax','20');set(form,'baggageKg','160');set(form,'cargoKg','20');byId('plannerNext').click();byId('plannerSave').click();
  check(data.flights.length===flightsBeforeReturn+1&&!byId('confirmReturnFlight')&&page==='center','successful return saves once without a new prompt');
  check(!Object.hasOwn(data.flights.at(-1),'returnFlight'),'return origin remains out of the journal');
+ await verifyGroupedJournal();
  window.captureFlightUpdateView=view=>{if(byId('dialog').open)byId('dialog').close();closeFlightPlanner();if(view==='empty'){editFlight(null,false,{});}else if(view==='prompt'){editFlight(null,false,{dep:'UUEE',arr:'USPP'});savePlannerDraft(byId('editForm'));closeFlightPlanner();requestNewFlight();}else if(view==='planner'){editFlight(null,false,{});fill(byId('editForm'));}else if(view.startsWith('loading')){editFlight(null,false,{});fill(byId('editForm'));const a=fleet[view==='loading-a350'?1:view==='loading-b777'?2:0];set(byId('editForm'),'tail',a.tail);byId('plannerNext').click();}else if(view==='profile'){page='pilot';render();document.querySelector('.profile-stat-grid').closest('.grid').scrollIntoView({block:'start'});}else if(view==='catalog'){page='airports';render();document.querySelector('.airport-grid').scrollIntoView({block:'start'});}else if(view.startsWith('fleet')){detailTail=fleet[view==='fleet-a350'?1:view==='fleet-b777'?2:0].tail;page='aircraft';render();document.querySelector('.aircraft-overview').scrollIntoView({block:'start'});}else if(view==='fuel'){page='center';selected=completed.id;tail=completed.tail;render();editStage('fuel');}else if(view==='weather'){openAirportCard('UUEE');}else{page='home';render();}byId('dialog').getAnimations({subtree:true}).forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});};
  window.restoreFlightUpdateFixture=()=>{if(byId('dialog').open)byId('dialog').close();closeFlightPlanner();({query,airportFilter,regionFilter,airportCountryFilter,airportListPage}=snapshot);data=snapshot.data;cloudSession=snapshot.cloudSession;journalOwner=snapshot.journalOwner;page=snapshot.page;tail=snapshot.tail;selected=snapshot.selected;explicitAircraft=snapshot.explicitAircraft;queueCloudSync=snapshot.queueCloudSync;aviationWeather.request=snapshot.request;aviationWeather.cache=snapshot.weatherCache;aviationWeather.retry=snapshot.weatherRetry;aviationWeather.failures=snapshot.weatherFailures;window.flightDeckSystemLanguages=snapshot.languages;applyLanguage();render();};
  return 'PASS: localized releases, manual and automatic themes, home links, draft expiration, passenger milestones, flight actions, flight workflow and detailed METAR/TAF ('+language+')';
+}
+
+async function verifyGroupedJournal(){
+ const check=(condition,message)=>{if(!condition)throw Error('Grouped journal: '+message);};
+ const previous=data;
+ const codes=['ZAAA','ZBBB','ZCCC','ZDDD','ZEEE'];
+ const airports=codes.map((icao,index)=>({icao,name:'Test '+index,cityEn:'Test city '+index,cityRu:'Тестовый город '+index,
+  nameEn:'Test airport '+index,nameRu:'Тестовый аэропорт '+index,countryCode:'CN',timezone:'Asia/Shanghai',lat:40+index,lon:110+index}));
+ const date='2026-12-05',nextDay='2026-12-06',registration=fleet[0].tail;
+ const journey={id:'repeat',number:'AFL 0011',tail:registration,date,dep:'ZAAA',arr:'ZDDD',std:'20:00',sta:'02:00',staDate:nextDay,
+  atd:'20:00',ata:'21:15',status:'Уход на запасной',diversionAirport:'ZBBB',type:'Регулярный',pax:120,
+  divertedLegs:[{date,dep:'ZBBB',std:'22:00',sta:'23:00',atd:'22:15',ata:'22:45',status:'Уход на запасной',diversionAirport:'ZBBB',originalId:'legacy-duplicate'},
+   {date,dep:'ZBBB',std:'23:10',sta:'01:10',atd:'23:15',ata:'00:30',status:'Уход на запасной',diversionAirport:'ZCCC'}],
+  continuation:{date:nextDay,dep:'ZCCC',arr:'ZDDD',std:'01:00',sta:'02:30',atd:'01:05',ata:'02:25',status:'Выполнен',type:'Перегоночный',pax:0}};
+ const earlier={id:'ordinary',number:'AFL 0012',tail:fleet[1].tail,date,dep:'ZAAA',arr:'ZEEE',std:'19:00',sta:'22:30',atd:'19:15',ata:'22:30',status:'Выполнен'};
+ const duplicate={...earlier,id:'legacy-duplicate',tail:registration,arr:'ZBBB'};
+ const cancelled={...earlier,id:'cancelled',date:nextDay,ata:'23:30',status:'Отменен'};
+ Object.assign(journey.continuation,{marker:'legacy continuation field'});
+ data={...previous,airports,flights:[earlier,journey,duplicate,cancelled]};
+ query=journalQuery=journalDate='';journalFilter=typeFilter=statusFilter='all';page='journal';render();
+ document.getAnimations().forEach(animation=>{if(Number.isFinite(animation.effect?.getComputedTiming().endTime))animation.finish();});
+ const rows=byId('main').querySelectorAll('.flight-board tbody:not(.board-date-heading) tr');
+ check(rows.length===6,'exactly six unique visible rows');
+ const grouped=byId('main').querySelector('.board-linked');
+ const ordinary=[...rows].find(row=>row.querySelector('[data-flight="ordinary"]'));
+ if(innerWidth>720){
+  for(const row of grouped.rows)for(let column=0;column<7;column++){
+   const a=row.cells[column].getBoundingClientRect(),b=ordinary.cells[column].getBoundingClientRect();
+   check(Math.abs(a.left-b.left)<1&&Math.abs(a.width-b.width)<1,'every group column shares the ordinary grid');
+  }
+ }
+ grouped.querySelector('button[data-flight]').click();
+ const panel=byId('continuationPanel'),segments=panel.querySelectorAll('.segment-history-row');
+ check(segments.length===4&&segments[3].textContent.includes(tr('Без пассажиров')),'four chronological cards including a ferry');
+ check([...document.querySelectorAll('.route-chain li > span:nth-child(2)')].map(n=>n.textContent).join(' → ')==='ZAAA → ZBBB → ZBBB → ZCCC → ZDDD','real repeated airport occurs exactly twice');
+ check(transportedPassengers(data.flights)===120&&arrivalDelay(journey)===25&&flightStats([journey]).minutes===260,'passenger, delay and airborne totals');
+ check(byId('windowControls').querySelector('.toolbar-landing')?.textContent.includes(airportName('ZDDD')),'last landing uses corrected UTC and ignores cancellation');
+
+ segments[1].querySelector('[data-action="edit-leg"]').click();
+ let form=byId('editForm');
+ check(byId('flightEditorTitle').textContent.includes('ZBBB → ZBBB')&&form.elements.ata.value==='22:45'&&!form.elements.pax,'compact time editor for the selected leg');
+ form.elements.ata.value='22:46';form.elements.ata.dispatchEvent(new Event('input',{bubbles:true}));form.requestSubmit();
+ check(journey.divertedLegs[0].ata==='22:46'&&journey.continuation.ata==='02:25'&&flightStats([journey]).minutes===261,'leg correction changes airborne time without touching other facts');
+ document.querySelector('[data-action="edit-leg-details"][data-leg-index="0"]').click();
+ form=byId('editForm');form.elements.pax.value='118';form.requestSubmit();
+ check(journey.pax===118&&journey.continuation.ata==='02:25'&&journey.continuation.marker==='legacy continuation field','full editor preserves untouched legs and unknown data');
+ const final=cloneEditing(journey.continuation);
+ journey.continuation.status='Отменен';render();
+ check(journalStatus(journey)==='Ожидает продолжения'&&journalLandings([journey]).length===3&&
+  byId('continuationPanel').querySelector('li:last-child .cancelled'),'cancelled continuation remains visible and retains prior landings');
+ journey.continuation=final;
+ page='airports';render();openAirportCard('ZBBB');
+ const counts=()=>[...document.querySelectorAll('.airport-arrivals dd')].map(el=>el.textContent);
+ check(counts()[0]==='2'&&counts()[1]==='—','repeated landings and a second aircraft without arrivals');
+ document.querySelector('[data-action="delete-airport"]').click();
+ byId('dialog').querySelector('[data-action="close"]').click();
+ check(!!airport('ZBBB'),'cancelled airport deletion');
+ document.querySelector('[data-action="delete-airport"]').click();byId('confirmAirportDeletion').click();
+ check(!airport('ZBBB')&&airportName('ZBBB')===airports[1][appLanguage()==='ru'?'nameRu':'nameEn']&&
+  airportInfo('ZBBB').timezone==='Asia/Shanghai'&&airportInfo('ZBBB').lat===41&&journalLandings([journey]).length===4,'archived airport keeps name, timezone, coordinates and route');
+ addAirport();
+ const input=byId('airportForm').elements;
+ for(const [key,value] of Object.entries(airports[1]))if(input[key])input[key].value=value;
+ byId('airportForm').requestSubmit();
+ check(!!airport('ZBBB'),'deleted airport can be added again');openAirportCard('ZBBB');
+ check(counts()[0]==='2','re-added airport uses the same journal totals');
+ closeAirportPage();
+ const unused={icao:'ZFFF',name:'Unused',countryCode:'CN',timezone:'Asia/Shanghai'};
+ data.airports.push(unused);openAirportCard(unused.icao);
+ document.querySelector('[data-action="delete-airport"]').click();byId('confirmAirportDeletion').click();
+ check(!airport(unused.icao)&&!data.airportHistory?.[unused.icao],'unused airport removal does not create an archive entry');
+ page='pilot';render();
+ const flag=document.querySelector('.country-flag');
+ check(!!flag,'country achievements render image flags');
+ const sprite=new Image();
+ sprite.src=getComputedStyle(flag).backgroundImage.match(/^url\("?([^"]+?)"?\)$/)?.[1]||'';
+ await sprite.decode();
+ check(sprite.naturalWidth===640&&sprite.naturalHeight>400,'embedded PNG decodes offline');
+ data=previous;page='home';render();
+ return 'PASS: shared journal columns, repeat landings, segment editors, archived airports and offline flags';
 }

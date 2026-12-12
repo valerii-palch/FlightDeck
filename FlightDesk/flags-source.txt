@@ -1,0 +1,5 @@
+Country and territory flags from Accurate country flags (Hampus Nilsson and
+contributors), https://github.com/hampusborgos/country-flags, commit c09927e.
+The upstream project identifies the flags as public domain. Two-letter SVG
+assets are rendered proportionally inside 40 × 30 pixel cells of a PNG atlas.
+Cells are sorted by code in 16 columns. The app embeds the atlas at build time.

@@ -49,7 +49,7 @@ async function densityView(name) {
   planner();if(name.startsWith('loading')){const a=fleet[name==='loading'?0:name==='loading-a350'?1:2];form().elements.tail.value=a.tail;form().elements.tail.dispatchEvent(new Event('input',{bubbles:true}));}
   if(name!=='planner')form().restorePlanningStep(name==='actual'?1:name==='review'?3:2);
  }
- else if(name==='edit')editFlight(densityFlight);
+ else if(name==='edit')editFlightDetails(densityFlight);
  else if(name==='draft'){planner();savePlannerDraft(form());closeFlightPlanner();requestNewFlight();}
  else if(name==='stage'||name==='fuel'){page='center';render();editStage(name==='fuel'?'fuel':'bags');}
  else if(name==='stand')manualStand(densityFlight,'dep');
@@ -103,7 +103,7 @@ function densityGeometry(name){
   }
  }
  if(name.includes('journal')&&innerWidth>720){
-  for(const row of byId('main').querySelectorAll('.flight-board tbody tr')){
+  for(const row of byId('main').querySelectorAll('.flight-board tbody:not(.board-date-heading) tr')){
    for(const cell of row.cells){
     const children=[...cell.children].filter(visible);
     if(!children.length)continue;
@@ -150,10 +150,10 @@ async function checkDiversions(view){
   form.elements[name].value=value;form.elements[name].dispatchEvent(new Event('input',{bubbles:true}));
  };
  const actual=(alternateCode,atd,ata,local=false)=>{
-  document.querySelector(alternateCode?'[data-action="divert"]':'[data-action="edit"]').click();
+  document.querySelector(alternateCode?'[data-action="divert"]':
+   isDiversion(root)?'[data-action="edit-leg"][data-leg-index="'+currentLegIndex(root)+'"]':'[data-action="record-times"]').click();
   const form=byId('editForm');
   const status=alternateCode?'Уход на запасной':ata?'Выполнен':'Вылетел';
-  field(form,'status',status);
   if(alternateCode)field(form,'diversionAirport',alternateCode);
   field(form,'atdDate','01.12.2026');field(form,'atd',atd);
   if(ata){
@@ -210,11 +210,11 @@ async function checkDiversions(view){
  for(const row of rows){
   check(row.querySelector('.board-original:not([aria-hidden]) del')?.textContent===airportCity(root.arr)&&!row.querySelector('del .code'),'only original city struck');
  }
- journalQuery='UHSS';check(boardRows().match(/<tr class=/g)?.length===3,'alternate search returns all legs');journalQuery='';
+ journalQuery='UHSS';check(boardRows().match(/<tr class="board-(?:diverted-)?leg"/g)?.length===3,'alternate search returns all legs');journalQuery='';
  arrow.click();
  const panel=byId('continuationPanel');
- check(page==='center'&&document.activeElement===panel&&panel.querySelectorAll('.segment-history-row').length===3&&
-  panel.textContent.includes(waiting.arr),'group arrow focuses the entire history');
+ check(page==='center'&&document.activeElement===byId('flightDetailTitle')&&panel.querySelectorAll('.segment-history-row').length===3&&
+  byId('flightDetailTitle').closest('.whole-flight').textContent.includes(waiting.arr),'group arrow focuses the entire history');
  page='journal';render();
 }
 async function reviewCompletedRoute(view){
@@ -229,11 +229,13 @@ async function reviewCompletedRoute(view){
   form.requestSubmit();check(!byId('dialog').open,'saved actual time');
  };
  data.flights=[ordinary];page='center';selected=ordinary.id;render();
- commit(document.querySelector('[data-action="edit"]'),'18:35');
+ commit(document.querySelector('[data-action="record-times"]'),'18:35');
  check(ordinary.ata==='18:35'&&ordinary.atd==='07:46'&&ordinary.baggageKg===1190&&ordinary.status==='Выполнен','ordinary edit preserves status, departure and load');
  data.flights=[root];page='center';selected=root.id;render();
  check(arrivalDelay(root)===237&&legArrivalDelay(physicalLegs(root)[1])===30,'whole-flight and last-leg delay compare different plans');
- check(byId('continuationPanel').textContent.includes('06.12.2026 20:50 → 07.12.2026 03:45'),'overnight DMY date/time');
+ const overnightCard=byId('continuationPanel').querySelector('li:last-child');
+ check(overnightCard.textContent.includes('20:50')&&overnightCard.textContent.includes('03:45')&&
+  overnightCard.textContent.includes('07.12.2026')&&overnightCard.querySelector('.day-offset')?.textContent==='+1','overnight DMY date/time');
  check(document.querySelector('.flight-summary-badges').textContent.includes('237'),'overall delay on summary');
  check(document.querySelector('.segment-history-row:last-child').textContent.includes('30'),'leg delay in history');
  commit(document.querySelector('[data-action="edit-leg"][data-leg-index="0"]'),'20:07');
@@ -256,9 +258,9 @@ async function reviewCompletedRoute(view){
  const journalFailures=densityGeometry('diversion-journal').failures;
  check(!journalFailures.length,'logbook blocks centered · '+journalFailures.join(' · '));
  const originalAta=restored.ata,originalMinutes=restored.actualMinutes;
- restored.ata='';delete restored.actualMinutes;render();
+ restored.ata='';delete restored.actualMinutes;restored.continuation.status='Запланирован';render();
  check(alternateBadges().join()===tr('Уход на запасной'),'active diversion only shows diverted');
- restored.ata=originalAta;restored.actualMinutes=originalMinutes;
+ restored.ata=originalAta;restored.actualMinutes=originalMinutes;restored.continuation.status='Выполнен';
  restored.continuation.ataDate='2026-12-08';render();
  check(offsets().join() === '+1,+2','plan and actual keep their separate day offsets');
  delete restored.continuation.ataDate;
@@ -289,7 +291,7 @@ async function reviewCompletedRoute(view){
  const historyButton=board().querySelector('button[data-flight]');
  check(board().rows.length===2&&board().querySelectorAll('button[data-flight]').length===1,'one button for two legs');
  historyButton.click();
- check([...byId('continuationPanel').querySelectorAll('li strong')].map(e=>e.textContent).join('/').includes(airportCity(root.dep)+' → '+airportCity('USPP')),
+ check([...byId('continuationPanel').querySelectorAll('li:first-child .segment-route strong')].map(e=>e.textContent).join(' → ')===airportCity(root.dep)+' → '+airportCity('USPP'),
   'one link opens the flight history in travel order');
  const overnight={...restored,id:'overnight-continuation',continuation:null,sta:'00:05',ata:'20:05'};
  overnight.staDate='2026-12-07';data.flights=[overnight];page='center';selected=overnight.id;render();editContinuation(overnight);

@@ -6,7 +6,8 @@ function cleanAirportHistory(value) {
  ]));
 }
 function archiveFlightAirports(journal) {
- const codes=new Set(journal.flights.flatMap(f=>[f.dep,f.arr,f.diversionAirport||f.note?.match(/Запасной аэропорт\s+([A-Z]{4})/i)?.[1]?.toUpperCase()]));
+ const codes=new Set(journal.flights.flatMap(f=>[f,...(Array.isArray(f.divertedLegs)?f.divertedLegs:[]),f.continuation]
+  .filter(Boolean).flatMap(leg=>[leg.dep,leg.arr,leg.diversionAirport||leg.note?.match(/Запасной аэропорт\s+([A-Z]{4})/i)?.[1]?.toUpperCase()])));
  const records={...cleanAirportHistory(journal.airportHistory),...Object.fromEntries(journal.airports.filter(a=>codes.has(a.icao)).map(a=>[a.icao,a]))};
  return cleanAirportHistory(Object.fromEntries(Object.entries(records).filter(([code])=>codes.has(code))));
 }

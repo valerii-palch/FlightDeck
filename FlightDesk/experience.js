@@ -116,6 +116,7 @@ function airportPage(){
   <section class="stack airport-page-overview" aria-label="${tr('Подробная информация')}">
    ${weatherPanel(code,{full:true})}
    <div class="panel" data-airport-photo="${esc(code)}">${airportPhoto(a)}</div>
+   ${airportArrivalPanel(code)}
   </section>
   <form id="airportCardForm" class="panel editor airport-page-form">
    <h2>${tr('Настройки аэропорта')}</h2>
@@ -127,9 +128,40 @@ function airportPage(){
     <input type="checkbox" role="switch" name="${key}"${a[key]?' checked':''}><span class="switch-track" aria-hidden="true"></span></label>`).join('')}</div>
    ${airportParking.map(([key,label])=>`<label>${tr(label)}<textarea name="${key}" rows="2" placeholder="${tr('Номера стоянок, через запятую')}">${esc(a.stands?.[key])}</textarea></label>`).join('')}
    ${airportSceneryDetails(a)}
-   <div class="controls"><button type="submit" class="primary">${tr('Сохранить')}</button><button type="button" data-action="airport-back">${tr('Отмена')}</button></div>
+   <div class="controls"><button type="submit" class="primary">${tr('Сохранить')}</button><button type="button" data-action="airport-back">${tr('Отмена')}</button><button type="button" class="danger" data-action="delete-airport">${tr('Удалить аэропорт')}</button></div>
   </form>
  </div></div>`;
+}
+
+function airportArrivalPanel(code){
+ const counts=new Map();
+ for(const landing of journalLandings(data.flights)){
+  if(landing.airport===code)counts.set(landing.tail,(counts.get(landing.tail)||0)+1);
+ }
+ return `<section class="panel airport-arrivals"><h2>${tr('Прилёты по бортам')}</h2><dl>${fleet.map(a=>
+  `<div><dt>${esc(a.tail)}</dt><dd>${counts.get(a.tail)?.toLocaleString(appLanguage())??'—'}</dd></div>`).join('')}</dl></section>`;
+}
+
+function confirmAirportDeletion(){
+ const detail=airportDetail, current=detail&&airport(detail.code);
+ if(!current||!detail.owner||editingOwner()!==detail.owner)return;
+ const {code}=detail, snapshot=JSON.stringify(current);
+ openDialog(`<h2>${tr('Удалить аэропорт')}</h2><p>${esc(airportName(code))} · ${esc(code)}</p>
+ <p class="muted">${tr('Аэропорт исчезнет из каталога. Рейсы в журнале сохранятся.')}</p>
+ <div class="controls facts"><button type="button" data-action="close">${tr('Отмена')}</button>
+ <button type="button" id="confirmAirportDeletion" class="danger">${tr('Удалить аэропорт')}</button></div>`);
+ byId('confirmAirportDeletion').onclick=()=>{
+  byId('dialog').close();
+  if(airportDetail!==detail||editingOwner()!==detail.owner||airport(code)!==current||JSON.stringify(current)!==snapshot){
+   notice(tr('Запись изменилась. Открой её снова.'));return;
+  }
+  const info=airportInfo(code), name=current.name||current.nameRu||current.nameEn||info.nameRu||info.nameEn||code;
+  const archived=archiveFlightAirports({...data,airports:[{...info,icao:code,name}]})[code];
+  if(archived)data.airportHistory={...cleanAirportHistory(data.airportHistory),[code]:archived};
+  data.airports=data.airports.filter(a=>a!==current);
+  if(airportCode===code)airportCode='';
+  save();closeAirportPage();
+ };
 }
 
 function bindAirportPage(){
@@ -349,7 +381,7 @@ function pilotRankPanel(minutes){
 function travelAchievements(rows) {
  const countries=new Map(), continents=new Map();
  for(const f of rows.filter(flown)) {
-  const destination=airport(f.arr), code=airportCountry(destination);
+  const destination=airport(f.arr)||data.airportHistory?.[f.arr], code=airportCountry(destination);
   const info=airportInfo(f.arr);
   if(!countryContinents.has(code)) continue;
   const region=destination.continent||(code==='RU'&&info?.lon>=60?'Азия':
@@ -388,7 +420,11 @@ function passengerAchievements(rows){
 function achievementPanel() {
  const rows=summaryFlights(),{countries,continents}=travelAchievements(rows);
  const tile=(title,mark,date)=>'<article class="achievement'+(date?' earned':'')+'"><span class="achievement-mark" aria-hidden="true">'+mark+'</span><div><strong>'+esc(title)+'</strong><small>'+(date?displayDate(date):tr("Ещё не посещён"))+'</small></div></article>';
- const flag=code=>[...code].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');
+ const flag=code=>{
+  const index=flagCodes.indexOf(code);
+  return index<0?navIcon('airports'):'<span class="country-flag" style="background-position:'+
+   -(index%16)*40+'px '+(-Math.floor(index/16)*30)+'px"></span>';
+ };
  const regions=Object.keys(countryGroups);
  return `<section class="panel facts"><h2>${tr("Достижения")}</h2><h3>${tr("Континенты ·")} `+regions.filter(r=>continents.has(r)).length+' / '+regions.length+'</h3>'+
  '<div class="achievement-grid continent-achievements">'+regions.map((r,index)=>tile(tr(r),achievementIcon(index),continents.get(r))).join('')+'</div>'+

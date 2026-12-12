@@ -19,9 +19,11 @@ else:
     with (root / 'Info.plist').open('rb') as plist:
         version = plistlib.load(plist)['CFBundleShortVersionString']
 image = 'data:image/png;base64,' + b64encode((root / 'fleet.png').read_bytes()).decode()
-style = (root / 'style.css').read_text(encoding='utf-8').replace('__FLEET_IMAGE__', image)
+flags = 'data:image/png;base64,' + b64encode((root / 'flags.png').read_bytes()).decode()
+style = (root / 'style.css').read_text(encoding='utf-8').replace('__FLEET_IMAGE__', image).replace('__FLAG_ATLAS__', flags)
 html = (root / 'index.template.html').read_text(encoding='utf-8')
 html = html.replace('__VERSION__', version)
+html = html.replace('__FLAG_CODES__', (root / 'flag-codes.json').read_text(encoding='ascii'))
 html = html.replace('__LOCALIZATION__', (root / 'localization.js').read_text(encoding='utf-8'))
 logo = 'data:image/png;base64,' + b64encode((root / 'brand.png').read_bytes()).decode()
 html = html.replace('__EXTRA_CSS__', style)

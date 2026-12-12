@@ -279,7 +279,7 @@ function routeProgressLabel(f,progress) {
  return tr('В пути · расчетный прогресс');
 }
 function flightCenterHeading(f){
- const actions=f?`<div class="controls flight-summary-edit">${(!isDiversion(f)||continuationLeg(f)?.status==='Вылетел')?`<button type="button" data-action="divert">${tr('Уход на запасной')}</button>`:''}<button type="button" class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`:'';
+ const actions=f?`<div class="controls flight-summary-edit">${(!isDiversion(f)||continuationLeg(f)?.status==='Вылетел')?`<button type="button" data-action="divert">${tr('Уход на запасной')}</button>`:''}${!isDiversion(f)?`<button type="button" data-action="record-times">${tr('Внести время')}</button>`:''}<button type="button" class="primary" data-action="edit">${tr('Редактировать рейс')}</button></div>`:'';
  return `<header class="top section-heading flight-center-heading"><h1>${tr('Полетный центр')}</h1>${actions}</header>`+completionUndoBanner();
 }
 function center() {
@@ -300,10 +300,10 @@ function center() {
   return '<tr'+(nextStage?.[0]===key?' class="stage-next-row"':'')+'><td>'+tr(label)+'</td><td class="clock">'+(Number.isFinite(planned)?formatTime(planned,leg.date):'—')+'</td><td class="clock '+tone+'">'+
   (Number.isFinite(actual)?formatTime(actual,leg.date):'—')+'</td><td><button data-stage="'+key+'">'+(times[key]?tr("Изменить"):tr("Отметить"))+'</button></td></tr>';
  }).join('');
- return flightCenterHeading(f)+'<div class="panel flight-hero flight-summary">'+flightSummaryHeading(f,flightSummaryTitle(f))+
+ return flightCenterHeading(f)+(isDiversion(f)?wholeFlightHeading(f)+continuationPanel(f):'')+'<div class="panel flight-hero flight-summary">'+flightSummaryHeading(f,flightSummaryTitle(f))+
  flightRouteSummary(f)+flightSummaryFacts(f,true)+
  '<div class="flight-details">'+routeSide(leg,'dep',tr('Стоянка вылета'))+routeSide(leg,'arr',tr('Стоянка прилета'))+'</div>' +
- `<div class="flight-status-bar facts"><label>${tr("Статус рейса")}<span class="flight-select status-select `+(statusColors[leg.status]||'scheduled')+'"><select id="status">'+statuses.map(s=>option(s,tr(s),leg.status)).join('')+'</select></span></label><button type="button" data-action="apply-flight-status" id="applyFlightStatus" disabled>'+tr('Применить статус')+'</button><small class="muted" id="statusChangeHint">'+tr('Выбор в списке не меняет рейс. Нажми «Применить статус».')+'</small>'+nextFlightButton(f)+completionUndoButton(f)+'</div></div>'+flightWeatherPanels(f,[displayRouteLeg(f).dep,displayRouteLeg(f).arr])+weightSummary(aircraftFor(f.tail),leg)+continuationPanel(f)+
+ `<div class="flight-status-bar facts"><label>${tr("Статус рейса")}<span class="flight-select status-select `+(statusColors[leg.status]||'scheduled')+'"><select id="status">'+statuses.map(s=>option(s,tr(s),leg.status)).join('')+'</select></span></label><button type="button" data-action="apply-flight-status" id="applyFlightStatus" disabled>'+tr('Применить статус')+'</button><small class="muted" id="statusChangeHint">'+tr('Выбор в списке не меняет рейс. Нажми «Применить статус».')+'</small>'+nextFlightButton(f)+completionUndoButton(f)+'</div></div>'+flightWeatherPanels(f,[displayRouteLeg(f).dep,displayRouteLeg(f).arr])+weightSummary(aircraftFor(f.tail),leg)+
  `<div class="grid two facts flight-detail-panels"><section class="panel preparation-panel"><div class="preparation-heading"><h2 id="preparationTitle" tabindex="-1">${tr("Подготовка рейса")}</h2>`+nextStageButton(nextStage)+'</div>'+
  (`<table><thead><tr><th>${tr("Этап")}</th><th>${tr("План UTC")}</th><th>${tr("Факт UTC")}</th><th></th></tr></thead><tbody>`+stageRows+'</tbody></table>'+forecast(leg))+
  `</section><section class="panel"><h2>${tr("Рейс")}</h2>`+[['baggageKg','Загрузка багажа'],['cargoKg','Коммерческий груз']].map(([key,label])=>leg[key]==null?'':'<div class="strip row"><span>'+tr(label)+'</span><strong>'+Number(leg[key])+' '+tr('кг')+'</strong></div>').join('')+`<div class="strip row"><span>${tr("Время полета по журналу")}</span><strong>`+duration(physicalLegs(f).length>1?flightStats([f]).minutes:actualFlightMinutes(f)??f.actualMinutes)+'</strong></div>'+
@@ -345,6 +345,7 @@ __NEW_VIEWS__
 __JOURNAL__
 __ROUTE_MAP__
 __TILE_MAP__
+const flagCodes=__FLAG_CODES__;
 __EXPERIENCE__
 __CLOUD__
 __SAFETY__
@@ -621,10 +622,12 @@ function render() {
  if(pageChanged)shell.dataset.tone=page==='aircraft'?'fleet':page==='airport'?'airports':page;
  renderedPage=page;
  const fullscreenLabel=tr('Полноэкранный режим');
+ const landing=lastLandingLabel(data.flights);
  byId('windowControls').innerHTML='<div class="window-buttons">'+
  (window.flightDeckNativeWindow||window.flightDeckWindow?'':`<button type="button" class="icon-button" data-action="fullscreen" aria-label="${fullscreenLabel}" title="${fullscreenLabel}">${toolbarIcon('fullscreen')}</button>`)+'</div>'+
  '<div class="window-brand"><img src="'+brandImage+'" draggable="false" alt="">FlightDeck</div>'+
- '<div class="window-right"><time class="toolbar-utc" id="utcClock">'+utcLabel()+`</time><button class="icon-button" data-action="settings" aria-label="${tr("Настройки")}">`+toolbarIcon('settings')+'</button></div>';
+ '<div class="window-right"><div class="toolbar-context"><time class="toolbar-utc" id="utcClock">'+utcLabel()+'</time>'+
+ (landing?'<span class="toolbar-landing" title="'+esc(landing)+'"> • '+esc(landing)+'</span>':'')+`</div><button class="icon-button" data-action="settings" aria-label="${tr("Настройки")}">`+toolbarIcon('settings')+'</button></div>';
 
  renderSidebar();
  if(page==='planner'&&main.dataset.page==='planner'&&main.firstElementChild)return;
@@ -727,7 +730,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null,segmentR
   field('flightCode','Код рейса (ICAO)','text',true,'data-code="airline" pattern="[A-Z]{3}" maxlength="3" placeholder="AFL" autocomplete="off" spellcheck="false"')+
   field('airline','Авиакомпания','text',false,'maxlength="100" autocomplete="off"')+
   field('number','Номер рейса','text',true,'data-code="flight-id" pattern="[A-Z0-9]+" maxlength="21" placeholder="1201 / 002S" spellcheck="false"')+
-  select('tail','Борт',aircraftOptions))+'</div><div id="plannerWeather" class="planner-weather"></div>'+
+  select('tail','Борт',aircraftOptions))+'</div>'+
  section('Маршрут',
   field('dep','Аэропорт вылета (ICAO)','text',true,icao.replace('[A-Za-z]{3,4}','[A-Z]{4}').replace('ICAO / IATA','UUEE'))+
   field('arr','Аэропорт прилета (ICAO)','text',true,icao.replace('[A-Za-z]{3,4}','[A-Z]{4}').replace('ICAO / IATA','ULLI'))+
@@ -825,7 +828,7 @@ function editFlight(existing,divert=false,prefill=null,resumeDraft=null,segmentR
  }
  if(!existing){
   bindAirline(form);
-  bindDurationEstimate(form);bindCompletedFlightTimes(form);bindPlanningSteps(form);if(!segmentRoot)bindPlannerDraft(form,draft);bindPlannerWeather(form);
+  bindDurationEstimate(form);bindCompletedFlightTimes(form);bindPlanningSteps(form);if(!segmentRoot)bindPlannerDraft(form,draft);
  }
  const updateDiversion=()=>{
   if(!form.elements.diversionAirport)return;
@@ -1026,15 +1029,15 @@ document.addEventListener('click',e=>{
  }
  if(d.airportCard)openAirportCard(d.airportCard,b);
  if(d.action==='airport-back')closeAirportPage();
+ if(d.action==='delete-airport')confirmAirportDeletion();
  if(d.action==='flight-weather')openFlightWeather(b);
  if(d.flight){
   const f=summaryFlights().find(f=>f.id===d.flight);
   if(f){
    explicitAircraft=true;tail=f.tail;selected=f.id;page='center';render();
    if(Object.hasOwn(d,'showContinuation')){
-    const history=byId('continuationPanel');
-    history?.focus({preventScroll:true});
-    history?.scrollIntoView({block:'start'});
+    byId('flightDetailTitle')?.focus({preventScroll:true});
+    byId('main').parentElement.scrollTop=0;
    }
   }
  }
@@ -1073,7 +1076,9 @@ document.addEventListener('click',e=>{
  if(d.action==='add-airport') addAirport();
  if(d.action==='new') requestNewFlight();
  if(d.action==='cancel-planner') closeFlightPlanner();
- if(d.action==='edit') editFlight(flight());
+ if(d.action==='edit')editFlightDetails(flight());
+ if(d.action==='edit-leg-details')editFlightDetails(flight(),Number(d.legIndex));
+ if(d.action==='record-times'&&flight())editActualFlight(flight());
  if(d.action==='edit-leg'&&flight())editActualFlight(flight(),false,Number(d.legIndex));
  if(d.action==='delete-flight') confirmFlightDeletion(flight());
  if(d.action==='divert') editFlight(flight(),true);

@@ -200,7 +200,7 @@ async function testApplication() {
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     assert.equal(await page.evaluate(() => data.flights[0].note), 'legacy note');
     await page.locator('#sidebarPages [data-page=journal]').click();
-    assert.match(await page.locator('.flight-board tbody').textContent(), /AFL 002S/);
+    assert.match(await page.locator('.flight-board').textContent(), /AFL 002S/);
     assert.equal(await page.evaluate(() => data.flights[0].pax), 42);
     assert.equal(await page.evaluate(() => (flightTimes(data.flights[0]).scheduledArrival - flightTimes(data.flights[0]).scheduledDeparture) / 60000), 100);
 
@@ -279,7 +279,7 @@ async function testApplication() {
     await page.locator('.flight-open').click();
     await page.waitForTimeout(400);
     await page.screenshot({path:resolve(__dirname,'ui-artifacts/card.png')});
-    await page.locator('[data-action=edit]').click();
+    await page.locator('[data-action=record-times]').click();
     assert.equal(await page.locator('#editForm [name=pax]').count(),0);
     assert.equal(await page.locator('#editForm [name=std]').count(),0);
     await page.locator('#editForm [name=atdLocal]').fill('03:45');
@@ -369,7 +369,7 @@ async function testApplication() {
       }));
       page='journal';render();
     });
-    const fills=await page.locator('.flight-board tbody tr').evaluateAll(rows=>rows.map(row=>{
+    const fills=await page.locator('.flight-board tbody:not(.board-date-heading) tr').evaluateAll(rows=>rows.map(row=>{
       const group=row.closest('.board-linked');
       const surface=getComputedStyle(group||row);
       return { image:surface.backgroundImage, color:surface.backgroundColor,
