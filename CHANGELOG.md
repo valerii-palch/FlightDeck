@@ -1,5 +1,29 @@
 # История выпусков
 
+## v0.7.7
+
+- Журнал использует общие колонки для обычных рейсов и рейсов с несколькими участками.
+- В подробностях видны исходный маршрут, история участков и итог рейса.
+- Фактическое время участка и данные рейса редактируются в отдельных формах.
+- Флаги стран и территорий отображаются офлайн на macOS и Windows.
+- Экран погоды показывает только доступные параметры, прогноз и исходные сводки.
+- Аэропорт можно удалить из каталога с сохранением сведений в истории.
+- Рядом с часами показан аэропорт последней фактической посадки.
+- Форма добавления рейса больше не загружает погоду.
+- В карточке аэропорта видны фактические прилёты по каждому борту.
+
+### English
+
+- All logbook rows use the same columns, including grouped legs.
+- Flight details show the original route, individual legs and trip totals.
+- Actual times and flight details have separate editors.
+- Country and territory flags display offline on macOS and Windows.
+- Weather details show available metrics, forecasts and raw reports.
+- Airports can be removed from the catalog while preserving flight history.
+- The clock also shows the airport of the latest recorded landing.
+- The new-flight planner no longer requests weather.
+- Airport cards show recorded arrivals by aircraft registration.
+
 ## v0.7.6
 
 - В журнале содержимое строк и кнопки подробностей выровнены по вертикальному центру.
