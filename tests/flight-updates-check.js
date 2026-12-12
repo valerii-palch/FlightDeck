@@ -320,6 +320,12 @@ async function verifyGroupedJournal(){
  check(journalStatus(journey)==='Ожидает продолжения'&&journalLandings([journey]).length===3&&
   byId('continuationPanel').querySelector('li:last-child .cancelled'),'cancelled continuation remains visible and retains prior landings');
  journey.continuation=final;
+ const old={...earlier,id:'old-complete-without-ata',ata:'',actualMinutes:195};
+ data.flights.push(old);editActualFlight(old);
+ form=byId('editForm');form.elements.atd.value='19:16';
+ form.elements.atd.dispatchEvent(new Event('input',{bubbles:true}));form.requestSubmit();
+ check(old.atd==='19:16'&&old.status==='Выполнен'&&old.actualMinutes===195,'editing an incomplete legacy record preserves completion and its saved duration');
+ data.flights.pop();
  page='airports';render();openAirportCard('ZBBB');
  const counts=()=>[...document.querySelectorAll('.airport-arrivals dd')].map(el=>el.textContent);
  check(counts()[0]==='2'&&counts()[1]==='—','repeated landings and a second aircraft without arrivals');

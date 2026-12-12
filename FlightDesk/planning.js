@@ -795,7 +795,7 @@ function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
   if(editingOwner()!==owner||!data.flights.includes(root)||JSON.stringify(root)!==snapshot||currentRecords[index]!==stored){
    byId('dialog').close();notice(tr('Рейс изменился. Открой его снова.'));return;
   }
-  const status=divert?fields.status.value:isDiversion(stored)||stored.status==='Отменен'?stored.status:
+  const status=divert?fields.status.value:isDiversion(stored)||['Отменен','Выполнен'].includes(stored.status)?stored.status:
    values.ata?'Выполнен':values.atd?'Вылетел':stored.status==='Вылетел'?'Запланирован':stored.status;
   if((status==='Выполнен'||status==='Уход на запасной')&&legFlown(f)&&f.ata&&!values.ata){
    fields.ata.setCustomValidity(tr('Укажи фактическое время прилёта.'));form.reportValidity();return;
@@ -816,7 +816,8 @@ function editActualFlight(root,divert=false,index=currentLegIndex(root)) {
    after&&(actual.actualArrival>after.actualDeparture||actual.actualArrival>after.actualArrival)){
    fields.ata.setCustomValidity(tr('Проверь порядок времени участков рейса.'));form.reportValidity();return;
   }
-  result.actualMinutes=actualFlightMinutes(result)??legacyFlightMinutes(stored,result);
+  const savedDuration=stored.status==='Выполнен'&&!stored.ata?stored.actualMinutes:legacyFlightMinutes(stored,result);
+  result.actualMinutes=actualFlightMinutes(result)??savedDuration??null;
   const completionBefore=cloneEditing(stored);
   Object.assign(stored,result);
   if(!historical)rememberCompletion(root,completionBefore,index>0?'continuation':'flight');
