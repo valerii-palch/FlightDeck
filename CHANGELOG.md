@@ -1,5 +1,23 @@
 # История выпусков
 
+## v0.7.5
+
+- Выровнены строки журнала и упрощены даты, время и плашки.
+- Разделитель между участками рейса плавно исчезает к краям.
+- На главной полоска прогресса расположена между аэропортами и подписывает промежуточные посадки.
+- В узком окне боковое меню сворачивается до иконок.
+- Во флоте исправлена рамка выбранного самолёта.
+- В профиле выровнены показатели и карточки достижений.
+
+### English
+
+- Logbook rows are aligned, with clearer dates, times and status badges.
+- The divider between legs fades at both ends.
+- The home progress bar sits between the airports and labels intermediate stops.
+- The sidebar collapses to icons in narrow windows.
+- Fixed the outline around the selected aircraft.
+- Aligned profile statistics and achievement cards.
+
 ## v0.7.4
 
 - На главной виден весь маршрут от исходного вылета до назначения.
