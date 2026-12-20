@@ -1,5 +1,23 @@
 # История выпусков
 
+## v0.7.9
+
+- После активного рейса приложение показывает ближайший будущий вылет.
+- Планы с прошедшим STD можно открыть в журнале без изменения их статуса.
+- Для рейса с уходом на запасной отдельно показаны отклонения прилёта всего рейса и последнего участка.
+- При планировании продолжения учитывается последняя фактическая посадка, а время прилёта вводится отдельно.
+- Проверка времени не позволяет сохранить новую нулевую или отрицательную длительность.
+- При возможном дубле или пересечении рейсов одного борта можно вернуться к вводу или подтвердить сохранение.
+
+### English
+
+- After the active flight, FlightDeck shows the next scheduled departure.
+- You can open plans past their STD in the logbook without changing their status.
+- Diverted flights show separate arrival differences for the whole flight and the final leg.
+- Onward planning accounts for the last actual landing and leaves arrival time for you to enter.
+- New or edited times must give a positive flight duration.
+- Possible duplicates and overlapping flights on the same aircraft now prompt you to review or save anyway.
+
 ## v0.7.8
 
 - При изменении профиля сохраняются дополнительные данные журнала и архивных аэропортов.
