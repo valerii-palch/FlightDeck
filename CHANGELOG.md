@@ -1,5 +1,23 @@
 # История выпусков
 
+## v0.8.0
+
+- Переработали полётный центр. План и факт теперь видны рядом, а приложение подсказывает следующий шаг. Этап подготовки можно пропустить или отметить задним числом.
+- Рейс можно повторить или сохранить как шаблон. Для обратного вылета задайте время стоянки. Незаконченные планы хранятся на этом компьютере 12 часов после последней правки.
+- В журнале появились итоги рейса по участкам и заметки. Совмещайте поиск с фильтрами и сохраняйте выбранные рейсы в CSV или PDF.
+- На карте теперь видны фактические маршруты с посадками на запасных аэродромах. Планы можно посмотреть отдельно. В профиле появилась статистика за выбранный период.
+- Перед заменой журнала можно сравнить данные. Удалённые рейсы можно вернуть из корзины.
+- Если вы забыли пароль, запросите письмо на экране входа. Откройте ссылку на том же компьютере и оставьте FlightDeck открытым до смены пароля.
+
+### English
+
+- The redesigned flight center shows planned and actual times side by side and suggests what to do next. You can skip a preparation step or enter its time later.
+- Repeat a flight or save a route as a template. Set the turnaround time for your return flight. Drafts stay on this computer for 12 hours after your last edit.
+- The logbook now includes a summary of each leg and space for notes. Combine search and filters, then save the results as a CSV or PDF.
+- The map shows routes actually flown, including landings at alternate airports. View plans separately and choose a date range for your profile statistics.
+- Compare changes before replacing your logbook and restore deleted flights from the trash.
+- Forgot your password? Request a reset email on the sign-in screen. Open the link on the same computer and keep FlightDeck open until you change your password.
+
 ## v0.7.9
 
 - После активного рейса приложение показывает ближайший будущий вылет.
