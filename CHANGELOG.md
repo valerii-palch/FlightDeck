@@ -1,5 +1,25 @@
 # История выпусков
 
+## v0.9.0
+
+- На главной теперь видны ход рейса, время по плану и по факту, прогноз прилёта и погода в обоих аэропортах. Переключайте борта на нижней панели.
+- В полётном центре кнопка «К этапам» ведёт к следующей отметке. Чтобы записать текущее время или сменить статус, передвиньте ползунок. Если время неизвестно, оставьте поле пустым.
+- В журнале можно искать рейсы по дате всего рейса или отдельного участка. Откройте рейс, чтобы посмотреть итог или повторить маршрут.
+- Во флоте рядом с данными самолёта теперь доступна схема салона. Из рейса можно открыть аэропорт по его коду и вернуться обратно.
+- Погода показывает облачность, осадки и время суток в аэропорту. В настройках можно выбрать одну из четырёх тем, включить автоматическую смену темы или отключить анимации.
+- Теперь можно создать аккаунт прямо в приложении и подтвердить адрес по электронной почте.
+- В Windows исправили изменение размера окна при переносе между экранами с разным масштабом.
+
+### English
+
+- Home now shows flight progress, scheduled and actual times, estimated arrival and weather at both airports. Use the bottom bar to switch aircraft.
+- In the flight center, jump to the next milestone. Slide to record the current time or change the flight status. If you don’t know a time, leave it blank.
+- Search the logbook by flight date or by the date of an individual leg. Open a flight to view its summary or repeat the route.
+- Fleet now shows the cabin layout alongside aircraft details. Select an airport code in a flight to open the airport and return to the same flight.
+- Weather scenes reflect cloud cover, precipitation and the local time of day. In Settings, choose one of four themes, switch themes automatically or turn off animations.
+- Create an account in the app and confirm your email address.
+- On Windows, the window now keeps its size when you move it between displays with different scaling settings.
+
 ## v0.8.0
 
 - Переработали полётный центр. План и факт теперь видны рядом, а приложение подсказывает следующий шаг. Этап подготовки можно пропустить или отметить задним числом.
