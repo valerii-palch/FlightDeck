@@ -1,5 +1,21 @@
 # История выпусков
 
+## v0.9.1
+
+- Если журнал не удалось прочитать, приложение защищает его от перезаписи. При создании рейса и установке обновления FlightDeck ждёт подтверждения сохранения данных.
+- При удалении и восстановлении рейса все связанные участки перемещаются вместе. При импорте журнал проверяется на дубли и ошибки во времени и загрузке.
+- Исправили расчёт длительности рейсов с посадкой на запасном аэродроме. При смене борта приложение проверяет загрузку и пересечения с другими рейсами на всех участках.
+- В полётном центре теперь один блок управления статусом. Для перехода к следующему статусу передвиньте ползунок. Чтобы выбрать другой, нажмите «Другой статус» и подтвердите выбор ползунком.
+- В редакторе рейса вылет и прилёт теперь стоят рядом. Исправили наложения при переключении экранов и открытии формы нового рейса.
+
+### English
+
+- If FlightDeck can’t read your logbook, it protects it from being overwritten. When you create a flight or install an update, FlightDeck waits for confirmation that your data has been saved.
+- Deleting or restoring a flight now moves all linked legs together. FlightDeck checks imported logbooks for duplicates, timing errors and invalid loads.
+- Fixed flight duration calculations after diversions. When you change aircraft, FlightDeck checks the load and scheduling conflicts on every leg.
+- The flight center now has one set of status controls. Slide to advance to the next status, or choose “Other status” and slide to confirm your choice.
+- Departure and arrival fields now appear side by side in the flight editor. Fixed overlapping controls when switching screens and opening the new flight form.
+
 ## v0.9.0
 
 - На главной теперь видны ход рейса, время по плану и по факту, прогноз прилёта и погода в обоих аэропортах. Переключайте борта на нижней панели.
