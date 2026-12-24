@@ -1,21 +1,32 @@
 ---
-name: Сообщить об ошибке
-about: Расскажите, где FlightDeck работает неожиданно
+name: Сообщить об ошибке · Report a bug
+about: Что произошло и как повторить ошибку · What happened and how to reproduce it
 title: ''
+labels: bug
 ---
 
-**Платформа и версия FlightDeck**
+<!--
+Можно писать по-русски или по-английски. Обращение увидят все.
+Не прикладывайте журнал, резервные копии или ссылки из писем. Скройте личные данные на снимках экрана.
 
-Укажите версию приложения и операционной системы.
+Write in Russian or English. This issue is public.
+Please keep logbooks, backups and email links private. Hide personal details in screenshots.
+-->
 
-**Шаги**
+### Версия FlightDeck и система · App and OS versions
+
+<!-- Укажите версию FlightDeck и версию Windows или macOS. Если проблема возникла после обновления, укажите обе версии приложения. -->
+<!-- Include your FlightDeck and Windows or macOS versions. For an update issue, include both app versions. -->
+
+### Как повторить · Steps to reproduce
 
 1.
 2.
 3.
 
-**Что произошло**
+### Что произошло · What happened
 
-**Что ожидали**
+<!-- Если появилось сообщение об ошибке, приведите его текст без личных данных. -->
+<!-- Include any error message after removing personal details. -->
 
-Скриншот можно приложить после скрытия личных данных.
+### Что ожидалось · Expected result
