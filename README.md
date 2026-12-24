@@ -14,6 +14,25 @@ Windows · macOS &nbsp; / &nbsp; Русский · English</p>
 
 Спланируйте рейс, рассчитайте загрузку самолёта и следите за временем в пути. После посадки сравните план с фактом и посмотрите, как изменились карта маршрутов и общий налёт.
 
+<a name="screenshots"></a>
+
+## Как выглядит FlightDeck
+
+<a href="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/home.jpg"><img src="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/home.jpg" width="100%" alt="Главная в ночной теме. Рейс Москва — Нячанг, время до прилёта, погода и активность за месяц"></a>
+
+<table>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/fleet.jpg"><img src="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/preview/fleet.jpg" width="100%" alt="Airbus A350-900 и схема салона на 316 мест в дневной теме"></a><br><strong>Флот · Fleet</strong></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/payload.jpg"><img src="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/preview/payload.jpg" width="100%" alt="Размещение пассажиров по классам, багаж и груз в вечерней теме"></a><br><strong>Загрузка · Payload</strong></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/weather.jpg"><img src="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/preview/weather.jpg" width="100%" alt="Погода в Нячанге и прогноз ко времени прилёта"></a><br><strong>Погода · Weather</strong></td>
+    <td width="50%" align="center"><a href="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/logbook.jpg"><img src="https://raw.githubusercontent.com/valerii-palch/FlightDeck/f63b05ca5a347d2ec9cd5bd8333a392758e88567/0.9.1/preview/logbook.jpg" width="100%" alt="Рейсы по датам, фактическое время и задержки в утренней теме"></a><br><strong>Журнал · Logbook</strong></td>
+  </tr>
+</table>
+
+<p align="center"><sub>FlightDeck 0.9.1 · macOS · Демонстрационные данные · Нажмите на снимок, чтобы увеличить</sub></p>
+
 ## Скачать и установить
 
 На [странице последнего выпуска](https://github.com/valerii-palch/FlightDeck/releases/latest) откройте **Assets** и выберите один установщик.
@@ -72,7 +91,7 @@ FlightDeck проверяет наличие новой версии при за
 
 **FlightDeck is a flight planner and logbook for flight simulation.** Plan a route, set passenger and cargo loads, and track your flight from preparation to arrival. Review actual times against the schedule, revisit routes on the map and export selected flights to CSV or PDF.
 
-[Download the latest release](https://github.com/valerii-palch/FlightDeck/releases/latest) · [Release notes](CHANGELOG.md) · [Report a bug](https://github.com/valerii-palch/FlightDeck/issues/new?template=bug_report.md) · [Suggest a feature](https://github.com/valerii-palch/FlightDeck/issues/new?template=feature_request.md)
+[Screenshots](#screenshots) · [Download the latest release](https://github.com/valerii-palch/FlightDeck/releases/latest) · [Release notes](CHANGELOG.md) · [Report a bug](https://github.com/valerii-palch/FlightDeck/issues/new?template=bug_report.md) · [Suggest a feature](https://github.com/valerii-palch/FlightDeck/issues/new?template=feature_request.md)
 
 - **Windows 10 or 11** · Choose the `-Windows-Setup.exe` installer for x64 or ARM64.
 - **macOS 13 or later** · Choose the `.pkg` installer for Apple silicon or Intel.
